@@ -1225,7 +1225,7 @@ limitations under the License.
 
 ## npm packages (embedded browser UI)
 
-### cytoscape 3.34.4 (MIT)
+### cytoscape 3.35.0 (MIT)
 
 ```
 Copyright (c) 2016-2026, The Cytoscape Consortium.

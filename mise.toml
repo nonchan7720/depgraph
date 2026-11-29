@@ -7,7 +7,7 @@ golangci-lint = "2.15.0"
 node = "26.13.1"
 pnpm = "12.21.0"
 # release builds (.goreleaser.yaml); the release workflow uses this same pin
-"aqua:goreleaser/goreleaser" = "2.20.2"
+"aqua:goreleaser/goreleaser" = "2.20.3"
 "go:golang.org/x/tools/gopls" = "0.24.0"
 "npm:typescript-language-server" = "6.1.0"
 "npm:typescript" = "7.0.2"

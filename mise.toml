@@ -5,7 +5,7 @@ golangci-lint = "go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint"
 go = "1.27.4"
 golangci-lint = "2.15.0"
 node = "26.13.1"
-pnpm = "12.21.0"
+pnpm = "12.23.0"
 # release builds (.goreleaser.yaml); the release workflow uses this same pin
 "aqua:goreleaser/goreleaser" = "2.20.3"
 "go:golang.org/x/tools/gopls" = "0.24.0"

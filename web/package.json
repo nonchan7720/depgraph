@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build --mode mcp-app",
@@ -13,7 +13,7 @@
     "check:no-cdn": "node scripts/check-no-cdn.ts ../pkg/interfaces/handler/ui/dist ../pkg/interfaces/handler/mcpapp/dist"
   },
   "dependencies": {
-    "cytoscape": "3.34.4",
+    "cytoscape": "3.35.0",
     "elkjs": "0.12.1"
   },
   "devDependencies": {

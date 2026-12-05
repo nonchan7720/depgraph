@@ -23,7 +23,7 @@ jobs:
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       # an App token (not GITHUB_TOKEN) so the release PR triggers ci
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
           client-id: ${{ secrets.RELEASE_PLEASE_CLIENT_ID }}
@@ -54,7 +54,7 @@ jobs:
           ref: ${{ needs.release-please.outputs.releases_created == 'true' && needs.release-please.outputs.tag_name || github.sha }}
           persist-credentials: false
       # Go / node / pnpm / goreleaser pinned in mise.toml (web:build runs as a goreleaser hook)
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           install: true
           install_args: go node pnpm aqua:goreleaser/goreleaser
@@ -65,7 +65,7 @@ jobs:
           BASE=$(jq -r '."."' release-please/manifest.json)
           SHORT_SHA=$(git rev-parse --short=7 HEAD)
           git tag "v${BASE}-dev.${SHORT_SHA}"
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
           client-id: ${{ secrets.RELEASE_PLEASE_CLIENT_ID }}

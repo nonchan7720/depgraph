@@ -4,7 +4,7 @@ package container
 // digest as docker-compose.yml and the CI service container (a test keeps
 // them equal; Renovate updates all three). Fully qualified so podman never
 // asks which registry a short name means.
-const Image = "docker.io/library/neo4j:5.26.32@sha256:249a1ec6e3c52d82101a5ed33d6ed2b5ed5b0017b21a28c0bfebc335e87fb177"
+const Image = "docker.io/library/neo4j:5.26.33@sha256:51d0314ef86074f519003da8dd4daaa9fff72b8479672b742d7cab7f3064e3ed"
 
 // Memory settings of the managed Neo4j: small, because the graph of one
 // repository is small. The transaction logs are not preallocated (Neo4j

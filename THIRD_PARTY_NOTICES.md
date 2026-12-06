@@ -515,7 +515,7 @@ the full license text.
    limitations under the License.
 ```
 
-### github.com/odvcencio/gotreesitter v0.56.0
+### github.com/odvcencio/gotreesitter v0.58.0
 
 ```
 MIT License
@@ -945,7 +945,7 @@ SOFTWARE.
       of your accepting any such warranty or additional liability.
 ```
 
-### github.com/spf13/pflag v1.0.10
+### github.com/spf13/pflag v1.1.0
 
 ```
 Copyright (c) 2012 Alex Ogier. All rights reserved.
@@ -1008,7 +1008,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### golang.org/x/mod v0.42.0
+### golang.org/x/mod v0.43.0
 
 ```
 Copyright 2009 The Go Authors.

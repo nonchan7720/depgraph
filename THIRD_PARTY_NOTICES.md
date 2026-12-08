@@ -88,7 +88,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### github.com/modelcontextprotocol/go-sdk v1.8.0
+### github.com/modelcontextprotocol/go-sdk v1.9.0
 
 ```
 The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 ("Apache-2.0"). All new code and specification contributions to the project are licensed under Apache-2.0. Documentation contributions (excluding specifications) are licensed under CC-BY-4.0.
@@ -515,7 +515,7 @@ the full license text.
    limitations under the License.
 ```
 
-### github.com/odvcencio/gotreesitter v0.56.0
+### github.com/odvcencio/gotreesitter v0.59.0
 
 ```
 MIT License
@@ -945,7 +945,7 @@ SOFTWARE.
       of your accepting any such warranty or additional liability.
 ```
 
-### github.com/spf13/pflag v1.0.10
+### github.com/spf13/pflag v1.1.0
 
 ```
 Copyright (c) 2012 Alex Ogier. All rights reserved.
@@ -1008,7 +1008,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### golang.org/x/mod v0.42.0
+### golang.org/x/mod v0.43.0
 
 ```
 Copyright 2009 The Go Authors.

@@ -7,7 +7,7 @@ depgraph は、**AI が書いたコードを本番に出せる状態にする**�
 エージェントがまだ作業している間に戻します。
 
 リポジトリの依存グラフを Neo4j に入れ、ファイルが書き換わるたびにアーキテクチャのルールを評価し、結果を
-エージェントが読む場所に置きます。次のプロンプト、`CLAUDE.md`、そして「負債を残したままでは作業を
+エージェントが読む場所に置きます。セッションの開始時、次のプロンプト、そして「負債を残したままでは作業を
 終えられない」品質ゲートです。
 
 ## 何を見つけるか
@@ -39,8 +39,11 @@ depgraph watch --root /path/to/your/repo
 2. リポジトリをスキャンし、検出結果を出力する
 3. 変更を監視し、変わったファイルだけを再解析する
 4. http://127.0.0.1:7777 でブラウザ UI を提供する（ライブ更新）
-5. リポジトリの `CLAUDE.md` の `<!-- depgraph:start -->` 〜 `<!-- depgraph:end -->` 区間を最新に保つ
-   （手書きの部分は残します）
+
+`--claude-md CLAUDE.md` を付けると、そのファイルの `<!-- depgraph:start -->` 〜 `<!-- depgraph:end -->`
+区間も最新に保ちます（手書きの部分は残します）。既定では無効です。検出結果はフックがエージェントに渡しており
+（[コーディングエージェント](docs/ja/agents.md)）、`CLAUDE.md` に書くと毎回のプロンプトのコンテキストに
+入り続けるためです。
 
 `watch` が終了すると、終了の仕方を問わず、コンテナはデータごと削除されます。データを残すには `--persist` を
 付けます（[Neo4j ストア](docs/ja/neo4j.md)）。
@@ -48,7 +51,7 @@ depgraph watch --root /path/to/your/repo
 CI などで 1 回だけ実行する場合:
 
 ```bash
-depgraph scan --root . --claude-md "" --fail-on warn   # warn 以上の検出結果があれば exit 1
+depgraph scan --root . --fail-on warn   # warn 以上の検出結果があれば exit 1
 ```
 
 ## コーディングエージェントと一緒に使う
@@ -71,10 +74,10 @@ depgraph scan --root . --claude-md "" --fail-on warn   # warn 以上の検出結
 
 ```
  ソースファイル       resolver             グラフストア        ルール             検出結果（Findings）
- Go, TS / JS,   ──►  tree-sitter     ──►  Neo4j         ──►  Cypher        ──►  CLAUDE.md の管理区間
- Python, Ruby        + import の解決       （プロジェクト                         hook / gate   （エージェントへ）
-                                           ごとに 1 グラフ）                      ブラウザ UI / MCP App
-                                                                                終了コード    （CI）
+ Go, TS / JS,   ──►  tree-sitter     ──►  Neo4j         ──►  Cypher        ──►  hook / gate   （エージェントへ）
+ Python, Ruby        + import の解決       （プロジェクト                         ブラウザ UI / MCP App
+                                           ごとに 1 グラフ）                      終了コード    （CI）
+                                                                                CLAUDE.md の管理区間（任意）
 ```
 
 各ファイルを tree-sitter で解析し、import はそのエコシステム自身の方法で解決します。結果はファイル単位で

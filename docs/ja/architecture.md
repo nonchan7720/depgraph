@@ -26,10 +26,10 @@ Neo4j なのかを書いています。
 
 ```
  ソースファイル       resolver             グラフストア        ルール             検出結果（Findings）
- Go, TS / JS,   ──►  tree-sitter     ──►  Neo4j         ──►  Cypher        ──►  CLAUDE.md の管理区間
- Python, Ruby        + import の解決       （プロジェクト                         hook / gate   （エージェントへ）
-                                           ごとに 1 グラフ）                      ブラウザ UI / MCP App
-                                                                                終了コード    （CI）
+ Go, TS / JS,   ──►  tree-sitter     ──►  Neo4j         ──►  Cypher        ──►  hook / gate   （エージェントへ）
+ Python, Ruby        + import の解決       （プロジェクト                         ブラウザ UI / MCP App
+                                           ごとに 1 グラフ）                      終了コード    （CI）
+                                                                                CLAUDE.md の管理区間（任意）
         ▲                                      ▲
         └── watch: fsnotify で検知し、──────────┘
             変更されたファイルだけ読み直す
@@ -37,9 +37,9 @@ Neo4j なのかを書いています。
 
 | コマンド | コードを読む | グラフを書く | ルールを評価する | 届け先 |
 |---|---|---|---|---|
-| `scan` | 全ファイル | する | する | stderr、`CLAUDE.md`、終了コード |
-| `watch` | 全ファイル、以後は変更分 | する | 変更のたびに | stderr、`CLAUDE.md`、ブラウザ UI |
-| `check` | しない | しない | する | stderr、`CLAUDE.md`、終了コード |
+| `scan` | 全ファイル | する | する | stderr、終了コード（`--claude-md` ならそのファイル） |
+| `watch` | 全ファイル、以後は変更分 | する | 変更のたびに | stderr、ブラウザ UI（`--claude-md` ならそのファイル） |
+| `check` | しない | しない | する | stderr、終了コード（`--claude-md` ならそのファイル） |
 | `serve` / `mcp` | しない | しない | する | ブラウザ UI / MCP App |
 | `hook` | しない | セッション状態のみ | する | エージェントへの追加コンテキスト |
 | `gate` | 変更されたファイル | する | する | エージェントに返す終了コード |
@@ -160,7 +160,7 @@ import の解決が依存するファイル（`go.mod`・`tsconfig.json`・`pack
 
 | 届け先 | 方法 |
 |---|---|
-| `CLAUDE.md` | `scan`・`watch`・`check` が `<!-- depgraph:start -->` 〜 `<!-- depgraph:end -->` の区間を書き換えます。手書きの部分は残します |
+| `CLAUDE.md`（任意） | `--claude-md` / `$DEPGRAPH_CLAUDE_MD` を指定したとき、`scan`・`watch`・`check` がそのファイルの `<!-- depgraph:start -->` 〜 `<!-- depgraph:end -->` の区間を書き換えます。手書きの部分は残します |
 | hook（`depgraph hook`） | スキャンはせず、時間制限付き（3 秒）。保存済みのグラフに対してルールを評価し、セッション開始時は要約を、以後はそのセッションの前回プロンプトからの差分だけを出力します。セッションごとの前回の検出結果は Neo4j（`HookSession`）に置き、リポジトリには書きません |
 | gate（`depgraph gate`） | 変更されたファイルを自分でグラフに反映し（`watch` のデバウンスと競合しないため）、評価して、セッションが基準（baseline）から増やした検出結果があれば失敗します。git worktree は別プロジェクトとして扱い、worktree の基点コミットからリース付きでグラフを作ります |
 | ブラウザ UI（`watch`・`serve`） | UI をバイナリに埋め込んだ HTTP サーバー。`watch` は評価のたびに SSE で送ります |

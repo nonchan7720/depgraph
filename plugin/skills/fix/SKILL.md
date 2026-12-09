@@ -13,7 +13,7 @@ Findings reach you from the plugin's hooks (a summary at session start, what cha
 prompt) and from `depgraph gate` when the project uses claude-hook-gate: the gate runs when you
 stop, lists only what **this session added** and blocks the end of the turn until it is fixed or
 explained.
-`depgraph check --claude-md ""` prints every current finding while `depgraph watch` runs. Run
+`depgraph check` prints every current finding while `depgraph watch` runs. Run
 depgraph as `sh "${CLAUDE_PLUGIN_ROOT}/scripts/depgraph" <args>`: the plugin's wrapper runs the
 binary of the plugin's version (installing it when it is missing), else `depgraph` on `PATH`. In
 Codex, where `CLAUDE_PLUGIN_ROOT` is not set, use the absolute path of the plugin root instead: the

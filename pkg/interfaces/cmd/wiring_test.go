@@ -176,3 +176,27 @@ func TestParseWorkersDeterministic(t *testing.T) {
 		}
 	}
 }
+
+// CLAUDE.md is written only when asked for (--claude-md or $DEPGRAPH_CLAUDE_MD):
+// the hooks already hand the findings to the agent, and a section rewritten by
+// every scan would sit in the context of every prompt and churn the diff.
+func TestClaudeMDIsOptIn(t *testing.T) {
+	t.Setenv("DEPGRAPH_CLAUDE_MD", "")
+	for _, name := range []string{"scan", "check", "watch"} {
+		c, _, err := newRootCommand(&options{}).Find([]string{name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f := c.Flags().Lookup("claude-md"); f == nil || f.DefValue != "" {
+			t.Errorf("%s --claude-md default = %v, want empty", name, f)
+		}
+	}
+	t.Setenv("DEPGRAPH_CLAUDE_MD", "AGENTS.md")
+	c, _, err := newRootCommand(&options{}).Find([]string{"scan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Flags().Lookup("claude-md").DefValue; got != "AGENTS.md" {
+		t.Errorf("scan --claude-md default with $DEPGRAPH_CLAUDE_MD = %q, want AGENTS.md", got)
+	}
+}

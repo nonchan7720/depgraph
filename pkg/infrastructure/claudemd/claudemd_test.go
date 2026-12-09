@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -137,5 +138,27 @@ func TestRenderTitlesGiveReasons(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
 		}
+	}
+}
+
+// The section states the findings; it does not prescribe a procedure for the
+// agent ("before adding an import, check ..."), and it carries no timestamp,
+// so rewriting it without a change in the findings leaves the file as it was.
+func TestRenderStatesFindingsWithoutProcedureOrTimestamp(t *testing.T) {
+	fs := []rules.Finding{{Rule: "import-cycle", Severity: "error", Message: "a -> b -> a"}}
+	out := Render(view.Stats{Packages: 2}, fs)
+	for _, unwanted := range []string{"Rules for the AI assistant", "Before adding an import", "Before writing a new function"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("section prescribes a procedure (%q):\n%s", unwanted, out)
+		}
+	}
+	if !strings.Contains(out, "a -> b -> a") {
+		t.Errorf("finding missing:\n%s", out)
+	}
+	if regexp.MustCompile(`\d{4}-\d{2}-\d{2}`).MatchString(out) {
+		t.Errorf("section carries a date:\n%s", out)
+	}
+	if got := Render(view.Stats{}, nil); strings.Contains(got, "Keep it that way") || !strings.Contains(got, "No findings.") {
+		t.Errorf("no-findings section = %q, want a plain \"No findings.\"", got)
 	}
 }

@@ -4,9 +4,9 @@ English | [日本語](ja/commands.md) · [README](../README.md)
 
 | command | description |
 |---|---|
-| `scan --root DIR [--reset] [--fail-on warn]` | full scan → evaluate rules → update CLAUDE.md (with `--fail-on`, exit 1 on findings; see [CI](#ci)) |
+| `scan --root DIR [--reset] [--fail-on warn]` | full scan → evaluate rules → print the findings (with `--fail-on`, exit 1 on findings; see [CI](#ci)) |
 | `watch --root DIR [--no-lsp] [--no-ui]` | scan, then watch with fsnotify and update incrementally (tree-sitter, then LSP adds CALLS/REFERENCES) |
-| `check --root DIR [--fail-on warn]` | evaluate rules against the graph already in Neo4j (updates CLAUDE.md) |
+| `check --root DIR [--fail-on warn]` | evaluate rules against the graph already in Neo4j |
 | `serve --root DIR [--addr 127.0.0.1:7777]` | browser UI over the graph already in Neo4j (no watching, CLAUDE.md untouched) |
 | `mcp --root DIR` | stdio MCP server that shows the browser UI as an [MCP App](ui.md#mcp-app) (reads the graph already in Neo4j, CLAUDE.md untouched) |
 | `init --root DIR [--dry-run]` | add a `languages` setting to `.depgraph.yml` for every directory with Python files whose files pin its Python version (asks on a terminal where they disagree; see [Frameworks](configuration.md#frameworks-external-packages-in-layers)) |
@@ -31,7 +31,7 @@ Flags (see `depgraph <command> --help`):
 | `--neo4j-provider` | scan / check / watch / serve / mcp / hook / gate / projects | `$DEPGRAPH_NEO4J_PROVIDER`, else `store.provider`, else external when a URI is set, else container |
 | `--container-cli` | scan / check / watch / serve / mcp / hook / gate / projects / store | `$DEPGRAPH_CONTAINER_CLI`, else `store.containerCli`, else the first of docker / podman / nerdctl that answers |
 | `--persist` | scan / check / watch / serve / mcp | `store.persist`, else false (ephemeral) |
-| `--claude-md` | scan / check / watch | `$DEPGRAPH_CLAUDE_MD` or `CLAUDE.md` (relative to `--root`, empty to disable) |
+| `--claude-md` | scan / check / watch | `$DEPGRAPH_CLAUDE_MD`, else none. A file (relative to `--root`, e.g. `CLAUDE.md`) whose `<!-- depgraph:start -->` section is kept up to date with the findings. Off by default: the hooks already hand the findings to the agent, and a section in `CLAUDE.md` would sit in the context of every prompt |
 | `--reset` | scan / watch | false (clear this project's data before scanning; other projects are kept) |
 | `--workers` | parse / scan / watch | `0` (files parsed in parallel during a full scan; 0 = GOMAXPROCS. Output order does not depend on it) |
 | `--addr` | watch / serve | `$DEPGRAPH_ADDR` or `127.0.0.1:7777` |
@@ -73,7 +73,7 @@ ones; the gate is for what a session added). For a CI job, with the container pr
 runner that has Docker:
 
 ```bash
-depgraph scan --root . --claude-md "" --fail-on warn   # --claude-md "": do not rewrite CLAUDE.md
+depgraph scan --root . --fail-on warn
 ```
 
 `--fail-on error` fails only on import cycles and layer violations.

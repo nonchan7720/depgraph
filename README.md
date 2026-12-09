@@ -7,8 +7,8 @@ behind, the kind the project's own compiler, type checker and linters do not rep
 it back to the agent while it is still working.
 
 It loads the dependency graph of the repository into Neo4j, evaluates architectural rules on it
-every time a file is rewritten, and puts the result where the agent reads it: the next prompt,
-`CLAUDE.md`, and a gate the agent cannot finish past.
+every time a file is rewritten, and puts the result where the agent reads it: the session start,
+the next prompt, and a gate the agent cannot finish past.
 
 ## What it finds
 
@@ -38,9 +38,12 @@ This:
 1. starts Neo4j in a container (10-20 s; the image, about 1 GB, is pulled once),
 2. scans the repository and prints the findings,
 3. watches for changes and re-analyzes only the files that changed,
-4. serves a browser UI at http://127.0.0.1:7777 that updates live,
-5. keeps the `<!-- depgraph:start -->` ... `<!-- depgraph:end -->` section of the repository's
-   `CLAUDE.md` up to date (hand-written content is kept).
+4. serves a browser UI at http://127.0.0.1:7777 that updates live.
+
+With `--claude-md CLAUDE.md` it also keeps a `<!-- depgraph:start -->` ... `<!-- depgraph:end -->`
+section of that file up to date (hand-written content is kept). It is off by default: the hooks
+already hand the findings to the agent ([Coding agents](docs/agents.md)), and a section in
+`CLAUDE.md` would sit in the context of every prompt.
 
 When `watch` exits, however it exits, the container is removed with its data; `--persist` keeps
 the data ([Neo4j store](docs/neo4j.md)).
@@ -48,7 +51,7 @@ the data ([Neo4j store](docs/neo4j.md)).
 For a single run, for example in CI:
 
 ```bash
-depgraph scan --root . --claude-md "" --fail-on warn   # exit 1 on findings of at least warn
+depgraph scan --root . --fail-on warn   # exit 1 on findings of at least warn
 ```
 
 ## Use it with a coding agent
@@ -71,10 +74,10 @@ Keep `depgraph watch` running, then:
 
 ```
  source files        resolver             graph store        rules              findings
- Go, TS / JS,   ──►  tree-sitter     ──►  Neo4j         ──►  Cypher        ──►  CLAUDE.md section
- Python, Ruby        + import             (one graph                            hooks / gate  (the agent)
-                     resolution           per project)                          browser UI / MCP App
-                                                                                exit code     (CI)
+ Go, TS / JS,   ──►  tree-sitter     ──►  Neo4j         ──►  Cypher        ──►  hooks / gate  (the agent)
+ Python, Ruby        + import             (one graph                            browser UI / MCP App
+                     resolution           per project)                          exit code     (CI)
+                                                                                CLAUDE.md section (opt-in)
 ```
 
 Each file is parsed with tree-sitter and its imports are resolved the way its ecosystem resolves

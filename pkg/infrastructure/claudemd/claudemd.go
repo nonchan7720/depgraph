@@ -55,13 +55,13 @@ func Render(stats view.Stats, findings []rules.Finding) string {
 	sort.Strings(extra)
 	order = append(order, extra...)
 	titles := map[string]string{
-		"import-cycle":                 "Import cycles (must fix)",
-		rules.RuleModuleCycle:          "Import cycles between modules / workspace packages (must fix)",
+		"import-cycle":                 "Import cycles (the packages can no longer be built, tested or changed one at a time)",
+		rules.RuleModuleCycle:          "Import cycles between modules / workspace packages (the modules can no longer be built, versioned or released one at a time)",
 		rules.RuleFileCycle:            "Import cycles between files of one directory (move what both need into a module neither imports back)",
 		rules.RuleFunctionCycle:        "Functions in different files that call each other in a cycle (keep the recursion in one file, or pass the step back in as a parameter)",
 		rules.RulePassThrough:          "Chains of functions that only pass their arguments on (call the function that does the work; do not add another wrapper)",
 		rules.RuleWideFunction:         "Functions that call into too many packages (split them by what they coordinate; a composition root says `depgraph:ignore wide-function`)",
-		"layer-violation":              "Layer violations (must fix)",
+		"layer-violation":              "Layer violations (a layer depends on details of one it is meant to stay independent of)",
 		"duplicate-code":               "Duplicated code (extract the shared logic and reuse it; do not add another copy)",
 		"god-package":                  "God packages (high fan-in; avoid adding more dependents)",
 		"duplicate-symbol":             "Duplicate symbols (consolidate before adding more)",

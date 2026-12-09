@@ -127,24 +127,36 @@ match wins; `!build` lifts every such directory, `!/build` only the root one).
   in `/hooks`). If the findings do not reach the session, tell the user to run it (see docs/agents.md,
   "Codex plugin").
 - When the project has `.claude/gate.yaml` or `.agents/gate.yaml` (claude-hook-gate; Codex reads
-  `.agents/` first, Claude Code `.claude/`), add the gate rule, matched on the
-  project's languages, so debt the session adds blocks the agent from finishing, and the
-  session_start entry (the plugin then leaves session start to it):
+  `.agents/` first, Claude Code `.claude/`), add `depgraph gate` as a consistency check, so debt
+  the session adds blocks the agent from finishing, and the session_start entry (the plugin then
+  leaves session start to it):
 
   ```yaml
   session_start:
     - { name: depgraph, timeout: 10, cmd: "command -v depgraph >/dev/null || exit 0; depgraph hook session-start --format text" }
 
   rules:
-    - match: ["**/*.go", "**/*.{ts,tsx,js,jsx,mjs,cjs}", "**/*.py"]   # only the languages the project has
-      timeout: 60
+    - match: ["**/*.go"]          # an existing rule of the project's sources
+      run: [...]                  # (its commands, unchanged)
+      run_checks: [depgraph]      # add depgraph to its run_checks
+
+  consistency_checks:
+    - name: depgraph
+      timeout: 90                 # above depgraph gate's own --timeout (60s)
       run:
         - { name: depgraph, cmd: "command -v depgraph >/dev/null || exit 0; depgraph gate" }
   ```
 
-  Keep the existing rules and their order; add, do not rewrite. `depgraph gate --fail-on error`
-  fails only on cycles and layer violations, if the user wants a softer gate. It also checks
-  agents that work in git worktrees under `.claude/worktrees/` (no extra setup).
+  Put it in `consistency_checks`, not in a rule's `run`: a check runs once when the agent stops,
+  on the files of the rules that reserved it, while a rule runs after every edit and would report
+  a function written before its caller is wired up as unused. Add `depgraph` to the `run_checks`
+  of every rule that matches the project's source files and manifests (`go.mod`,
+  `package.json`, ...); when no rule matches the sources, add one for them that only reserves it
+  (`run: [{ name: depgraph-reserve, cmd: "true" }]`). A `depgraph gate` in a rule's `run` (set up
+  by an earlier version) moves to the check. Keep the existing rules and their order; add, do not
+  rewrite. `depgraph gate --fail-on error` fails only on cycles and layer violations,
+  if the user wants a softer gate. It also checks agents that work in git worktrees under
+  `.claude/worktrees/` (no extra setup).
 - Without claude-hook-gate, do not create `gate.yaml` unless the user asks for a quality gate.
 
 ## 6. Run it
@@ -167,4 +179,5 @@ and adjust.
 
 For `review`, report: what each key of `.depgraph.yml` does, settings that match nothing or repeat
 defaults, generated or vendored code that is scanned, entry points reported as unused, and whether
-the hooks and the gate are wired. Edit nothing.
+the hooks and the gate are wired (the gate as a consistency check, not in a rule's `run`). Edit
+nothing.

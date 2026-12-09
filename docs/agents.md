@@ -17,7 +17,7 @@ The repository is also a Claude Code plugin marketplace. The `depgraph` plugin w
 | part | what it does |
 |---|---|
 | hooks | `depgraph hook session-start` / `prompt` at session start and on every prompt (as below). They do nothing without a depgraph binary (see below), when the project's `.claude/settings.json` runs `depgraph hook` itself, and (session start only) when claude-hook-gate's `session_start` runs it, so the context is never added twice |
-| `/depgraph:setup [init\|update\|review]` | writes `.depgraph.yml` (layers from what the code shows, entry points, rule options), `.depgraphignore` and, with claude-hook-gate, the `depgraph gate` rule and `session_start` entry in `.claude/gate.yaml` |
+| `/depgraph:setup [init\|update\|review]` | writes `.depgraph.yml` (layers from what the code shows, entry points, rule options), `.depgraphignore` and, with claude-hook-gate, the `depgraph gate` consistency check and `session_start` entry in `.claude/gate.yaml` |
 | `/depgraph:fix [rule]` | fixes findings the way the code needs (move the import that points the wrong way, reuse instead of re-implement, wire up or remove unused code), not by silencing rules |
 
 The plugin installs the binary of its own version (the release it was made with), like
@@ -94,10 +94,14 @@ version directory) and trust the hooks again.
 Claude Code (read-only: it never scans and never writes CLAUDE.md).
 
 - `session-start`: a compact summary — stats, then findings by severity (errors first);
-  rules with many findings show the count and a few examples, the whole output is capped
-  (about 4,000 characters) so even 50 `duplicate-symbol` findings do not flood the context.
-  It also records the session's baseline (the findings it started with; kept on resume and compact)
-  for [`depgraph gate`](#quality-gate-claude-hook-gate)
+  every rule shows its full count but only a few examples (5 for errors, 3 for the others), and the
+  whole output is capped (about 2,500 characters): it is injected whatever the task, so even 50
+  `duplicate-symbol` findings do not flood the context (`depgraph check` and the UI list them all).
+  It describes the findings as debt that was already in the repository: it matters where the task
+  touches that code, and changing the rest is the user's call. It also records the session's
+  baseline (the findings it started with; kept on resume and compact) for
+  [`depgraph gate`](#quality-gate-claude-hook-gate); on resume and compact, the findings the session
+  added since are listed first, apart from the ones it started with
 - `prompt`: only the findings that appeared or were resolved since the last injection in the
   same session; nothing when nothing changed. The state is kept per `session_id` in
   Neo4j next to the project's graph (`HookSession` nodes): the 20 newest sessions of a project, none
@@ -135,25 +139,39 @@ its labels. It never starts a container; with none running it prints nothing.
 ### Quality gate (claude-hook-gate)
 
 `prompt` only runs when the user sends a prompt: during one long agent turn that rewrites many
-files, nothing reaches the agent. `depgraph gate` closes that gap as a check of
+files, nothing reaches the agent. `depgraph gate` closes that gap as a consistency check of
 [claude-hook-gate](https://github.com/nonchan7720/claude-hook-gate) (`.claude/gate.yaml`),
-which runs commands after each edit and before the agent stops:
+which runs it once when the agent stops:
 
 ```yaml
 rules:
+  # the project's rules of its sources and manifests: add depgraph to their run_checks
+  - match: ["**/*.go", "go.mod"]
+    run: [{ name: vet, cmd: "go vet ./..." }]
+    run_checks: [depgraph]
+
+consistency_checks:
   # depgraph: debt this session added (needs `depgraph watch`; passes without it)
-  - match: ["**/*.go", "**/*.{ts,tsx,js,jsx,mjs,cjs}", "**/*.py"]
-    timeout: 60
+  - name: depgraph
+    timeout: 90   # above depgraph gate's own --timeout (60s): a slow check passes, it is not killed
     run:
       - { name: depgraph, cmd: "command -v depgraph >/dev/null || exit 0; depgraph gate" }
 ```
 
+- A consistency check runs when the agent stops (Stop / SubagentStop), and only when a rule that
+  matched a changed file names it in `run_checks`. It gets the files of all the rules that reserved
+  it since the last stop in `$CLAUDE_GATE_FILES` (root-relative). Add `depgraph` to the `run_checks`
+  of every rule that matches the project's sources and manifests; when no rule matches the sources,
+  add one that only reserves it (`run: [{ name: depgraph-reserve, cmd: "true" }]`).
+- Do not put `depgraph gate` in a rule's `run`: a rule runs after every edit, so a function written
+  before its caller is wired up would be reported as `unused-export` while the agent is still
+  writing the caller. At stop the work is finished, and what the gate reports is what is left.
 - It applies the changed files (`$CLAUDE_GATE_FILES`, or the arguments) to the graph itself, as
   `watch` does, so it does not race `watch`'s debounce, then evaluates the rules and lists the findings
   of at least `--fail-on` (default `warn`) that the session (`$CLAUDE_SESSION_ID`) **added**
-  since its baseline. With any it exits 1: the gate hands the list to the agent, and because a failing
-  rule is rerun when the agent stops, **the agent cannot finish while the debt it added remains**
-  (claude-hook-gate gives up after 5 blocked stops). Debt that was there when the session started never fails it.
+  since its baseline. With any it exits 1: the gate hands the list to the agent and blocks the stop, so
+  **the agent cannot finish while the debt it added remains** (claude-hook-gate gives up after 5
+  blocked stops). Debt that was there when the session started never fails it.
 - The baseline is recorded by `depgraph hook session-start`. Without one, the findings before the first
   gate run's changes are the baseline. With a claude-hook-gate that has the `session_start` phase, the
   whole integration lives in `gate.yaml` (instead of the `SessionStart` hook in `settings.json`):
@@ -171,7 +189,7 @@ rules:
   Neo4j), the root's project not scanned, no session, or `--timeout` (default `60s`) expired.
   It never writes CLAUDE.md. The root is `--root`, else the current directory's git worktree when it is another worktree of
   `$CLAUDE_PROJECT_DIR`'s repository (see below), else `$CLAUDE_PROJECT_DIR`, else the current directory.
-- **Agents in git worktrees.** claude-hook-gate runs the rules of a file under `.claude/worktrees/<name>/`
+- **Agents in git worktrees.** claude-hook-gate runs the rules and checks of a file under `.claude/worktrees/<name>/`
   in that worktree, with `$CLAUDE_PROJECT_DIR` still the main tree and `$CLAUDE_GATE_FILES` relative to the
   worktree. The gate then checks the worktree, not the main tree, as its own project (`<base>@<name>`, see
   [Projects](neo4j.md#projects)) in the Neo4j of the main tree's `watch`, so one `depgraph watch` of the main tree is

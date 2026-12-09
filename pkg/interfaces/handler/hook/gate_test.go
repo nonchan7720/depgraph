@@ -33,6 +33,29 @@ func TestRunSessionStartRecordsBaselineOnce(t *testing.T) {
 	}
 }
 
+// A summary at resume / compact tells the findings the session added since it
+// started from the ones that were already there.
+func TestRunSessionStartAfterCompactNamesWhatTheSessionAdded(t *testing.T) {
+	root := t.TempDir()
+	src := &fakeProject{data: map[string][]rules.Finding{root: {f("god-package", "warn", "x")}}}
+	ctx, now := context.Background(), time.Now()
+	out, err := Run(ctx, SessionStart, Input{SessionID: "s1", Source: "startup"}, root, src, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "added in this session") {
+		t.Errorf("startup: nothing is added yet:\n%s", out)
+	}
+	src.data[root] = []rules.Finding{f("god-package", "warn", "x"), f("import-cycle", "error", "a -> b -> a")}
+	out, err = Run(ctx, SessionStart, Input{SessionID: "s1", Source: "compact"}, root, src, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "### Added in this session (1)\n- [error] import-cycle: a -> b -> a") {
+		t.Errorf("compact: the cycle the session added is not named:\n%s", out)
+	}
+}
+
 // fakeGraph applies changes and evaluates: each Apply moves to the next state.
 type fakeGraph struct {
 	states  [][]rules.Finding // findings before the first apply, after it, ...

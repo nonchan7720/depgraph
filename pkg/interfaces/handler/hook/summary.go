@@ -20,9 +20,10 @@ type Limits struct {
 	MaxChars int
 }
 
-// DefaultLimits は既定の上限。
+// DefaultLimits は既定の上限。セッション開始の要約はタスクと関係なく毎回入るので小さく保つ:
+// ルールごとの件数は全件のまま、代表例だけを絞る（全件は depgraph check / UI にある）。
 func DefaultLimits() Limits {
-	return Limits{ErrorExamples: 10, OtherExamples: 5, DiffItems: 20, MaxChars: 4000}
+	return Limits{ErrorExamples: 5, OtherExamples: 3, DiffItems: 20, MaxChars: 2500}
 }
 
 var ruleOrder = map[string]int{
@@ -39,13 +40,13 @@ var ruleOrder = map[string]int{
 }
 
 var ruleHints = map[string]string{
-	"import-cycle":          "must fix; do not add imports that close a cycle",
-	rules.RuleModuleCycle:   "must fix; modules / workspace packages must depend one way",
-	rules.RuleFileCycle:     "files of one directory must depend one way; do not hide the cycle behind a deferred import",
+	"import-cycle":          "the packages can no longer be built, tested or changed one at a time; do not add imports that close a cycle",
+	rules.RuleModuleCycle:   "the modules can no longer be built, versioned or released one at a time; keep their imports one way",
+	rules.RuleFileCycle:     "which file loads first decides what the others see half-initialised; do not hide the cycle behind a deferred import",
 	rules.RuleFunctionCycle: "keep a recursion in one file, or pass the step back in as a parameter",
 	rules.RulePassThrough:   "call the function that does the work; do not add another wrapper in front",
 	rules.RuleWideFunction:  "split it by what it coordinates; do not add another package to it",
-	"layer-violation":       "must fix; respect layer boundaries",
+	"layer-violation":       "a layer starts to depend on details of one it is meant to stay independent of; go through the layers it may use",
 	"duplicate-code":        "extract and reuse the shared logic; do not add another copy",
 	"god-package":           "avoid adding more dependents",
 	"duplicate-symbol":      "reuse or consolidate instead of re-implementing",
@@ -141,20 +142,66 @@ func (w *builder) line(s string) {
 	w.b.WriteByte('\n')
 }
 
+// items は fs を severity 順に "- [severity] rule: message" で max 件まで並べる。
+func (w *builder) items(fs []rules.Finding, max int) {
+	for k, f := range sortFindings(fs) {
+		if k == max {
+			w.line(fmt.Sprintf("- ... and %d more", len(fs)-max))
+			return
+		}
+		w.line(fmt.Sprintf("- [%s] %s: %s", f.Severity, f.Rule, f.Message))
+	}
+}
+
 // Summarize はセッション開始時に注入する全体の要約を作る。
 // error を先に、件数が多いルールは件数と代表例だけに圧縮し、全体を MaxChars に収める。
-func Summarize(stats view.Stats, findings []rules.Finding, lim Limits) string {
+// added は findings のうちセッションが基準から増やしたもの（resume / compact のとき）で、
+// 先に別に並べる。それ以外はセッション開始時からあった負債として、直すかは利用者が決めると書く。
+func Summarize(stats view.Stats, findings, added []rules.Finding, lim Limits) string {
 	w := &builder{max: lim.MaxChars}
 	w.line("## depgraph: dependency analysis of this repository")
 	w.line(fmt.Sprintf("%d packages, %d files, %d symbols, %d package-level import edges.",
 		stats.Packages, stats.Files, stats.Symbols, stats.Imports))
 	if len(findings) == 0 {
-		w.line("No architectural violations detected. Keep it that way: no import cycles, respect layer boundaries, reuse existing functions.")
+		w.line("No findings.")
 		return w.b.String()
 	}
-	w.line(fmt.Sprintf("Findings: %s. Fix errors first and do not add code that makes these worse.", countLine(findings)))
+	isAdded := map[string]bool{}
+	for _, f := range added {
+		isAdded[f.Key()] = true
+	}
+	var before, mine []rules.Finding
+	for _, f := range findings {
+		if isAdded[f.Key()] {
+			mine = append(mine, f)
+		} else {
+			before = append(before, f)
+		}
+	}
+	const preexisting = "already in the repository when this session started. " +
+		"They matter where your task touches that code: do not add code that makes them worse. " +
+		"Changing the rest is the user's call."
+	intro := fmt.Sprintf("Findings: %s.", countLine(findings))
+	if n := len(mine); n > 0 {
+		verb, them := "were", "them"
+		if n == 1 {
+			verb, them = "was", "it"
+		}
+		intro += fmt.Sprintf(" %d of them %s added in this session (listed first): fix %s before finishing, "+
+			"or say why one is intended.", n, verb, them)
+		if len(before) > 0 {
+			intro += " The others were " + preexisting
+		}
+	} else {
+		intro += " They were " + preexisting
+	}
+	w.line(intro)
+	if len(mine) > 0 {
+		w.line(fmt.Sprintf("### Added in this session (%d)", len(mine)))
+		w.items(mine, lim.DiffItems)
+	}
 
-	sorted := sortFindings(findings)
+	sorted := sortFindings(before)
 	for i := 0; i < len(sorted); {
 		j := i
 		for j < len(sorted) && sorted[j].Rule == sorted[i].Rule && sorted[j].Severity == sorted[i].Severity {
@@ -199,13 +246,7 @@ func RenderDiff(added, removed, cur []rules.Finding, lim Limits) string {
 			return
 		}
 		w.line(fmt.Sprintf("%s (%d):", title, len(fs)))
-		for k, f := range sortFindings(fs) {
-			if k == lim.DiffItems {
-				w.line(fmt.Sprintf("- ... and %d more", len(fs)-lim.DiffItems))
-				break
-			}
-			w.line(fmt.Sprintf("- [%s] %s: %s", f.Severity, f.Rule, f.Message))
-		}
+		w.items(fs, lim.DiffItems)
 	}
 	section("New", added)
 	section("Resolved", removed)

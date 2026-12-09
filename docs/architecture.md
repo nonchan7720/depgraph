@@ -361,8 +361,8 @@ rule is a Cypher query**. The reasons, in the order they matter:
    ([Querying by hand](#querying-by-hand)). MCP tools that let an agent query the graph
    directly are on the [roadmap](development.md#roadmap).
 3. **It is a server that several processes share.** While an agent works, `watch` writes the
-   graph, the hook reads it on every prompt, the gate applies files and reads it after every
-   edit, a background process builds the graph of a worktree, and `serve` / `mcp` show it. They
+   graph, the hook reads it on every prompt, the gate applies files and reads it when the
+   agent stops, a background process builds the graph of a worktree, and `serve` / `mcp` show it. They
    are separate processes, possibly started from different directories, and they find the same
    store by the labels of its container. Constraints and transactions make the concurrent
    writers safe; nothing has to be written into the repository.

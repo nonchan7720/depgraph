@@ -118,3 +118,24 @@ func TestRenderTitlesEveryBuiltinRule(t *testing.T) {
 		}
 	}
 }
+
+// A section title says why a finding matters, not "must fix".
+func TestRenderTitlesGiveReasons(t *testing.T) {
+	out := Render(view.Stats{}, []rules.Finding{
+		{Rule: "import-cycle", Severity: "error", Message: "a -> b -> a"},
+		{Rule: rules.RuleModuleCycle, Severity: "error", Message: "m1 -> m2 -> m1"},
+		{Rule: "layer-violation", Severity: "error", Message: "x -> y"},
+	})
+	if strings.Contains(strings.ToLower(out), "must fix") {
+		t.Errorf("titles use emphasis instead of a reason:\n%s", out)
+	}
+	for _, want := range []string{
+		"### Import cycles (the packages can no longer be built, tested or changed one at a time)",
+		"### Import cycles between modules / workspace packages (the modules can no longer be built, versioned or released one at a time)",
+		"### Layer violations (a layer depends on details of one it is meant to stay independent of)",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -65,9 +66,9 @@ func TestSummarizeOrdersBySeverityAndCompresses(t *testing.T) {
 		fs = append(fs, f("duplicate-symbol", "warn", fmt.Sprintf("dup%02d in a.go, b.go", i)))
 	}
 	fs = append(fs, f("god-package", "warn", "pkg/x imported by 12"), f("import-cycle", "error", "a -> b -> a"))
-	out := Summarize(view.Stats{Packages: 3, Files: 9, Symbols: 40, Imports: 5}, fs, DefaultLimits())
+	out := Summarize(view.Stats{Packages: 3, Files: 9, Symbols: 40, Imports: 5}, fs, nil, DefaultLimits())
 
-	for _, want := range []string{"3 packages, 9 files, 40 symbols", "1 error, 51 warn", "a -> b -> a", "duplicate-symbol (50", "and 45 more"} {
+	for _, want := range []string{"3 packages, 9 files, 40 symbols", "1 error, 51 warn", "a -> b -> a", "duplicate-symbol (50, showing 3", "and 47 more"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("summary lacks %q:\n%s", want, out)
 		}
@@ -77,9 +78,104 @@ func TestSummarizeOrdersBySeverityAndCompresses(t *testing.T) {
 	if ic < 0 || ic >= gp || gp >= ds {
 		t.Errorf("order import-cycle(%d) < god-package(%d) < duplicate-symbol(%d) expected:\n%s", ic, gp, ds, out)
 	}
-	// 代表例は 5 件だけ（dup00..dup04）。
-	if !strings.Contains(out, "dup04") || strings.Contains(out, "dup05") {
-		t.Errorf("want only 5 examples of duplicate-symbol:\n%s", out)
+	// 代表例は 3 件だけ（dup00..dup02）。件数は全件のまま。
+	if !strings.Contains(out, "dup02") || strings.Contains(out, "dup03") {
+		t.Errorf("want only 3 examples of duplicate-symbol:\n%s", out)
+	}
+}
+
+// An error rule shows 5 examples, the count stays complete.
+func TestSummarizeErrorExamples(t *testing.T) {
+	var fs []rules.Finding
+	for i := range 8 {
+		fs = append(fs, f("import-cycle", "error", fmt.Sprintf("c%02d -> x -> c%02d", i, i)))
+	}
+	out := Summarize(view.Stats{}, fs, nil, DefaultLimits())
+	for _, want := range []string{"import-cycle (8, showing 5)", "c04 -> x", "and 3 more"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("summary lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "c05 -> x") {
+		t.Errorf("want only 5 examples of import-cycle:\n%s", out)
+	}
+}
+
+// The summary describes the findings the session started with; whether to
+// change them is the user's call, not an order to the agent.
+func TestSummarizeDescribesPreexistingFindings(t *testing.T) {
+	out := Summarize(view.Stats{}, []rules.Finding{f("import-cycle", "error", "a -> b -> a"), f("god-package", "warn", "x")}, nil, DefaultLimits())
+	for _, want := range []string{
+		"Findings: 1 error, 1 warn.",
+		"already in the repository when this session started",
+		"where your task touches that code",
+		"do not add code that makes them worse",
+		"the user's call",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("summary lacks %q:\n%s", want, out)
+		}
+	}
+	for _, unwanted := range []string{"Fix errors first", "added in this session"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("summary has %q:\n%s", unwanted, out)
+		}
+	}
+}
+
+// After a resume or compact, the findings the session added since its
+// baseline are not described as pre-existing: they come first, as the gate's.
+func TestSummarizeSeparatesFindingsTheSessionAdded(t *testing.T) {
+	added := f("import-cycle", "error", "a -> b -> a")
+	out := Summarize(view.Stats{}, []rules.Finding{f("god-package", "warn", "x"), added}, []rules.Finding{added}, DefaultLimits())
+	for _, want := range []string{
+		"Findings: 1 error, 1 warn.",
+		"1 of them was added in this session",
+		"### Added in this session (1)",
+		"- [error] import-cycle: a -> b -> a",
+		"The others were already in the repository when this session started",
+		"### [warn] god-package (1)",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("summary lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "### [error] import-cycle") {
+		t.Errorf("an added finding is listed again as pre-existing:\n%s", out)
+	}
+	if a, g := strings.Index(out, "### Added"), strings.Index(out, "god-package"); a < 0 || a > g {
+		t.Errorf("added findings come first:\n%s", out)
+	}
+
+	// only added ones: no sentence about pre-existing findings
+	out = Summarize(view.Stats{}, []rules.Finding{added}, []rules.Finding{added}, DefaultLimits())
+	if strings.Contains(out, "already in the repository") {
+		t.Errorf("no pre-existing findings:\n%s", out)
+	}
+}
+
+// The text injected into the agent's context states facts and reasons, not
+// emphasis: a hint says why a finding matters, never "must fix".
+func TestSummaryHintsGiveReasonsNotEmphasis(t *testing.T) {
+	emphatic := regexp.MustCompile(`(?i)\bmust\b|\bnever\b|\bIMPORTANT\b|\bCRITICAL\b`)
+	for rule, h := range ruleHints {
+		if emphatic.MatchString(h) {
+			t.Errorf("hint of %s is emphasis, not a reason: %q", rule, h)
+		}
+	}
+	for _, want := range []string{
+		"built, tested or changed one at a time",
+	} {
+		if !strings.Contains(ruleHints["import-cycle"], want) {
+			t.Errorf("import-cycle hint %q lacks %q", ruleHints["import-cycle"], want)
+		}
+	}
+	if !strings.Contains(ruleHints["layer-violation"], "depend on details") {
+		t.Errorf("layer-violation hint %q gives no reason", ruleHints["layer-violation"])
+	}
+	out := Summarize(view.Stats{}, []rules.Finding{f("import-cycle", "error", "a -> b -> a")}, nil, DefaultLimits())
+	if emphatic.MatchString(strings.ReplaceAll(out, "a -> b -> a", "")) {
+		t.Errorf("summary has emphasis:\n%s", out)
 	}
 }
 
@@ -92,7 +188,7 @@ func TestSummarizeCapsLength(t *testing.T) {
 		}
 	}
 	lim := DefaultLimits()
-	out := Summarize(view.Stats{}, fs, lim)
+	out := Summarize(view.Stats{}, fs, nil, lim)
 	if len(out) > lim.MaxChars {
 		t.Errorf("len = %d, want <= %d", len(out), lim.MaxChars)
 	}
@@ -107,7 +203,7 @@ func TestSummarizeUnusedRules(t *testing.T) {
 		rules.UnusedExport("a.ts", 1, "function", "f"),
 		rules.UnreachableFile("old.ts", nil, false),
 		f("duplicate-symbol", "warn", "dup"),
-	}, DefaultLimits())
+	}, nil, DefaultLimits())
 	ds, ue, uf := strings.Index(out, "duplicate-symbol"), strings.Index(out, "unused-export"), strings.Index(out, "unreachable-file")
 	if ds < 0 || ds > ue || ue > uf {
 		t.Errorf("order duplicate-symbol < unused-export < unreachable-file expected:\n%s", out)
@@ -118,8 +214,8 @@ func TestSummarizeUnusedRules(t *testing.T) {
 }
 
 func TestSummarizeNoFindings(t *testing.T) {
-	out := Summarize(view.Stats{Packages: 1}, nil, DefaultLimits())
-	if !strings.Contains(out, "No architectural violations") {
+	out := Summarize(view.Stats{Packages: 1}, nil, nil, DefaultLimits())
+	if !strings.Contains(out, "\nNo findings.\n") || strings.Contains(out, "Keep it that way") {
 		t.Errorf("summary = %q", out)
 	}
 }
@@ -352,7 +448,7 @@ func TestParseEvent(t *testing.T) {
 }
 
 func TestSummarizeDuplicateCodeHint(t *testing.T) {
-	out := Summarize(view.Stats{}, []rules.Finding{{Rule: "duplicate-code", Severity: "warn", Message: "identical logic in 2 places"}}, DefaultLimits())
+	out := Summarize(view.Stats{}, []rules.Finding{{Rule: "duplicate-code", Severity: "warn", Message: "identical logic in 2 places"}}, nil, DefaultLimits())
 	if !strings.Contains(out, "extract and reuse") {
 		t.Errorf("summary:\n%s", out)
 	}

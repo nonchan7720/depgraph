@@ -59,7 +59,7 @@ Keep `depgraph watch` running, then:
 |---|---|---|
 | **Plugin** (Claude Code, Codex) | the hooks below, plus `/depgraph:setup` and `/depgraph:fix` | [Coding agents](docs/agents.md) |
 | **Hooks** | a summary of the findings at session start, and on every prompt only what appeared or was resolved since | [Hooks](docs/agents.md#claude-code-hooks) |
-| **Quality gate** | after each edit, the debt *this session* added; the agent cannot finish while it remains | [Quality gate](docs/agents.md#quality-gate-claude-hook-gate) |
+| **Quality gate** | when the agent stops, the debt *this session* added; it cannot finish while that remains | [Quality gate](docs/agents.md#quality-gate-claude-hook-gate) |
 | **MCP App** | the graph view inside the conversation | [MCP App](docs/ui.md#mcp-app) |
 
 ```text

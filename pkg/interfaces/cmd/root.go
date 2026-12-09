@@ -76,8 +76,8 @@ func newRootCommand(o *options) *cobra.Command {
 		Short: "Multi-language dependency graph for AI-written code, backed by Neo4j",
 		Long: `depgraph parses Go / TypeScript / JavaScript / Python / Ruby repositories with
 tree-sitter (optionally refined by language servers), stores the dependency
-graph in Neo4j, checks architectural rules and reports them to CLAUDE.md and
-a browser UI.`,
+graph in Neo4j, checks architectural rules and reports them to the coding
+agent (hooks), the terminal and a browser UI.`,
 		Version:       version.Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -151,7 +151,7 @@ func addPersistFlag(fs *pflag.FlagSet, o *options) {
 }
 
 func addClaudeMDFlag(fs *pflag.FlagSet, o *options) {
-	fs.StringVar(&o.claudeMD, "claude-md", env("DEPGRAPH_CLAUDE_MD", "CLAUDE.md"), "file whose managed section is updated with findings, relative to --root ('' to disable, $DEPGRAPH_CLAUDE_MD)")
+	fs.StringVar(&o.claudeMD, "claude-md", env("DEPGRAPH_CLAUDE_MD", ""), "file whose managed section is updated with findings, relative to --root, e.g. CLAUDE.md (default: none, $DEPGRAPH_CLAUDE_MD)")
 }
 
 func addResetFlag(fs *pflag.FlagSet, o *options) {

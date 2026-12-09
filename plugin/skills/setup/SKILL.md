@@ -169,9 +169,9 @@ first time):
 depgraph watch --root .
 ```
 
-It prints the findings, serves a browser UI at http://127.0.0.1:7777 and keeps the
-`<!-- depgraph:start -->` section of `CLAUDE.md` up to date. Do not start it in the background of
-this session. When it is running, a `depgraph check --claude-md ""` prints the current findings;
+It prints the findings and serves a browser UI at http://127.0.0.1:7777 (it writes no
+`CLAUDE.md` section unless given `--claude-md`). Do not start it in the background of
+this session. When it is running, a `depgraph check` prints the current findings;
 read them to verify the configuration (a layer that matches nothing, entry points still reported)
 and adjust.
 

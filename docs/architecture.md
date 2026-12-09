@@ -25,10 +25,10 @@ Every command is a part of one pipeline:
 
 ```
  source files        resolver             graph store        rules              findings
- Go, TS / JS,   ──►  tree-sitter     ──►  Neo4j         ──►  Cypher        ──►  CLAUDE.md section
- Python, Ruby        + import             (one graph                            hooks / gate  (the agent)
-                     resolution           per project)                          browser UI / MCP App
-                                                                                exit code     (CI)
+ Go, TS / JS,   ──►  tree-sitter     ──►  Neo4j         ──►  Cypher        ──►  hooks / gate  (the agent)
+ Python, Ruby        + import             (one graph                            browser UI / MCP App
+                     resolution           per project)                          exit code     (CI)
+                                                                                CLAUDE.md section (opt-in)
         ▲                                      ▲
         └── watch: fsnotify, only the ─────────┘
             changed files are re-read
@@ -36,9 +36,9 @@ Every command is a part of one pipeline:
 
 | command | reads the code | writes the graph | evaluates the rules | delivers |
 |---|---|---|---|---|
-| `scan` | every file | yes | yes | stderr, `CLAUDE.md`, exit code |
-| `watch` | every file, then the changed ones | yes | after every change | stderr, `CLAUDE.md`, browser UI |
-| `check` | no | no | yes | stderr, `CLAUDE.md`, exit code |
+| `scan` | every file | yes | yes | stderr, exit code (`--claude-md`: that file) |
+| `watch` | every file, then the changed ones | yes | after every change | stderr, browser UI (`--claude-md`: that file) |
+| `check` | no | no | yes | stderr, exit code (`--claude-md`: that file) |
 | `serve` / `mcp` | no | no | yes | browser UI / MCP App |
 | `hook` | no | session state only | yes | context for the agent |
 | `gate` | the changed files | yes | yes | exit code for the agent |
@@ -165,7 +165,7 @@ compared: what was added, what was resolved.
 
 | where | how |
 |---|---|
-| `CLAUDE.md` | `scan`, `watch` and `check` rewrite the section between `<!-- depgraph:start -->` and `<!-- depgraph:end -->`; hand-written content is kept |
+| `CLAUDE.md` (opt-in) | with `--claude-md` / `$DEPGRAPH_CLAUDE_MD`, `scan`, `watch` and `check` rewrite the section between `<!-- depgraph:start -->` and `<!-- depgraph:end -->` of that file; hand-written content is kept |
 | hooks (`depgraph hook`) | bounded (3 s) and never scanning: evaluates the rules on the stored graph and prints a summary at session start, then only the difference since the last prompt of that session. The last findings of each session are kept in Neo4j (`HookSession`), never in the repository |
 | gate (`depgraph gate`) | applies the changed files to the graph itself (so it does not race `watch`), evaluates, and fails on the findings the session added since its baseline. A git worktree is its own project, built from the worktree's base commit under a lease |
 | browser UI (`watch`, `serve`) | an HTTP server with the UI embedded in the binary; `watch` pushes every evaluation over SSE |

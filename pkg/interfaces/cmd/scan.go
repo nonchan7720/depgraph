@@ -10,8 +10,9 @@ func newScanCommand(o *options) *cobra.Command {
 	var failOn string
 	c := &cobra.Command{
 		Use:   "scan",
-		Short: "Full scan of --root into Neo4j, run rules, update CLAUDE.md",
-		Long: `Full scan of --root into Neo4j, run rules, update CLAUDE.md.
+		Short: "Full scan of --root into Neo4j, run rules, print the findings",
+		Long: `Full scan of --root into Neo4j, run rules, print the findings (and update
+the managed section of the file --claude-md names, if any).
 Without --neo4j / NEO4J_URI the running depgraph Neo4j of the root is used;
 when none runs, one is started for this scan (10-20 s; ephemeral unless
 --persist / store.persist).`,

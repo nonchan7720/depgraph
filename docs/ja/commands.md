@@ -4,9 +4,9 @@
 
 | command | 説明 |
 |---|---|
-| `scan --root DIR [--reset] [--fail-on warn]` | フルスキャン → ルール評価 → CLAUDE.md 更新（`--fail-on` を付けると Findings があれば exit 1。[CI](#ci) を参照） |
+| `scan --root DIR [--reset] [--fail-on warn]` | フルスキャン → ルール評価 → 検出結果を出力（`--fail-on` を付けると Findings があれば exit 1。[CI](#ci) を参照） |
 | `watch --root DIR [--no-lsp] [--no-ui]` | scan 後、fsnotify で監視して差分更新（tree-sitter → LSP で CALLS/REFERENCES を追加） |
-| `check --root DIR [--fail-on warn]` | 投入済みグラフに対してルール評価だけ実行（CLAUDE.md 更新） |
+| `check --root DIR [--fail-on warn]` | 投入済みグラフに対してルール評価だけ実行 |
 | `serve --root DIR [--addr 127.0.0.1:7777]` | 投入済みグラフをブラウザ UI で表示（監視なし、CLAUDE.md は更新しない） |
 | `mcp --root DIR` | ブラウザ UI を [MCP App](ui.md#mcp-app) として表示する stdio の MCP サーバー（投入済みグラフを読む、CLAUDE.md は更新しない） |
 | `init --root DIR [--dry-run]` | Python のファイルがあり、バージョンを固定するファイルを持つディレクトリごとに、`.depgraph.yml` へ `languages` 設定を追加する（ファイル同士が食い違う場合は端末なら尋ねる。[フレームワーク](configuration.md#フレームワークレイヤーに外部パッケージ)参照） |
@@ -31,7 +31,7 @@
 | `--neo4j-provider` | scan / check / watch / serve / mcp / hook / gate / projects | `$DEPGRAPH_NEO4J_PROVIDER`、なければ `store.provider`、なければ URI があれば external、なければ container |
 | `--container-cli` | scan / check / watch / serve / mcp / hook / gate / projects / store | `$DEPGRAPH_CONTAINER_CLI`、なければ `store.containerCli`、なければ docker / podman / nerdctl で最初に応答したもの |
 | `--persist` | scan / check / watch / serve / mcp | `store.persist`、なければ false（エフェメラル） |
-| `--claude-md` | scan / check / watch | `$DEPGRAPH_CLAUDE_MD` または `CLAUDE.md`（`--root` 基準、空で無効） |
+| `--claude-md` | scan / check / watch | `$DEPGRAPH_CLAUDE_MD`、なければ無し。`<!-- depgraph:start -->` 区間を検出結果で最新に保つファイル（`--root` 基準。例: `CLAUDE.md`）。既定では無効です。検出結果はフックがエージェントに渡しており、`CLAUDE.md` に書くと毎回のプロンプトのコンテキストに入り続けるためです |
 | `--reset` | scan / watch | false（スキャン前にこのプロジェクトのデータを消去。他のプロジェクトは残る） |
 | `--workers` | parse / scan / watch | `0`（フルスキャンで並列に解析するファイル数。0 は GOMAXPROCS。出力順はこの値に依存しない） |
 | `--addr` | watch / serve | `$DEPGRAPH_ADDR` または `127.0.0.1:7777` |
@@ -71,7 +71,7 @@ Findings があれば exit 1 になります（増えた分だけでなくすべ
 Docker のあるランナーなら、container プロバイダーで CI のジョブにできます:
 
 ```bash
-depgraph scan --root . --claude-md "" --fail-on warn   # --claude-md "": CLAUDE.md を書き換えない
+depgraph scan --root . --fail-on warn
 ```
 
 `--fail-on error` にすると、循環 import とレイヤー違反でだけ失敗します。

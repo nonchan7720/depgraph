@@ -1248,7 +1248,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.```
 
-### elkjs 0.12.1 (EPL-2.0 OR GPL-3.0-or-later)
+### elkjs 0.12.2 (EPL-2.0 OR GPL-3.0-or-later)
 
 Used under the Eclipse Public License 2.0. Source code: https://github.com/kieler/elkjs
 

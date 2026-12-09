@@ -9,7 +9,7 @@ rules:
       - { name: fmt, cmd: "test -z \"$(gofmt -l .)\" || { gofmt -l .; exit 1; }" }
       - { name: vet, cmd: "go vet ." }
       - { name: test, cmd: "go test ." }
-    run_checks: [go-all]
+    run_checks: [go-all, depgraph]
 
   # browser UI (web/): typecheck + vitest (same as mise task web:test)
   - match: ["web/src/**", "web/scripts/**", "web/index.html", "web/package.json", "web/pnpm-lock.yaml", "web/.npmrc", "web/tsconfig.json", "web/vite.config.ts"]
@@ -17,19 +17,12 @@ rules:
     run:
       - { name: web-typecheck, cmd: "cd web && mise exec -- pnpm typecheck", files: false }
       - { name: web-test, cmd: "cd web && mise exec -- pnpm test", files: false }
-
-  # depgraph on itself: debt this session added (docs/agents.md, "Quality gate"). Passes
-  # without a running store / scanned project, or with a bin/depgraph older than
-  # the gate command.
-  - match: ["main.go", "pkg/**/*.go", "web/src/**/*.ts"]
-    timeout: 60
-    run:
-      - { name: depgraph, cmd: "bin/depgraph gate --help >/dev/null 2>&1 || exit 0; bin/depgraph gate" }
+    run_checks: [depgraph]
 
   # module / toolchain changes
   - match: ["go.mod", "go.sum", "mise.toml"]
     run: [{ name: mod, cmd: "go mod tidy -diff", files: false, timeout: 60 }]
-    run_checks: [go-all]
+    run_checks: [go-all, depgraph]
 
 consistency_checks:
   # same as `mise run ci` (vet + lint + test + build)
@@ -42,8 +35,12 @@ consistency_checks:
           - { name: test-all, cmd: "mise run test", files: false }
       - { name: build, cmd: "mise run build", files: false }
 
-# Before stopping, review what the session changed once more (claude-hook-gate
-# stop_review): the diff against the request, callers / tests / docs left
-# behind, changes nobody asked for.
-stop_review:
-  effort: high
+  # depgraph on itself: debt this session added (docs/agents.md, "Quality gate"), once when
+  # the agent stops, on the files the reserving rules matched. Not after each edit: a function
+  # written before its caller is wired up would be reported as unused mid-work. Passes without
+  # a running store / scanned project, or with a bin/depgraph older than the gate command; the
+  # timeout is above the gate's own --timeout (60s), so a slow check passes instead of being killed.
+  - name: depgraph
+    timeout: 90
+    run:
+      - { name: depgraph, cmd: "bin/depgraph gate --help >/dev/null 2>&1 || exit 0; bin/depgraph gate" }

@@ -32,7 +32,8 @@ type ProjectData interface {
 //
 //   - root のデータが無ければ何もしない（別プロジェクトの違反を注入しない）。
 //   - SessionStart: 全体の要約を返し、そのセッションの前回状態を現在の Findings にする。
-//     gate の基準（セッション開始時の Findings）も、まだ無ければ記録する。
+//     gate の基準（セッション開始時の Findings）も、まだ無ければ記録する。基準があれば
+//     （resume / compact）、セッションが基準から増やした分を要約の中で分けて示す。
 //   - Prompt: 前回状態からの差分だけを返す。前回状態が無ければ要約を返す。
 //     session_id が無いと差分を追えないので何もしない。
 func Run(ctx context.Context, ev Event, in Input, root string, src ProjectData, now time.Time) (string, error) {
@@ -58,7 +59,7 @@ func Run(ctx context.Context, ev Event, in Input, root string, src ProjectData, 
 		added, removed := rules.Diff(prev, snap.Findings)
 		out = RenderDiff(added, removed, snap.Findings, lim)
 	} else {
-		out = Summarize(snap.Stats, snap.Findings, lim)
+		out = Summarize(snap.Stats, snap.Findings, sessionAdded(ctx, snap, in.SessionID), lim)
 	}
 	if ev == SessionStart && in.SessionID != "" && snap.Sessions != nil {
 		// the gate's reference: the debt the session started with (kept on
@@ -74,6 +75,20 @@ func Run(ctx context.Context, ev Event, in Input, root string, src ProjectData, 
 		}
 	}
 	return out, nil
+}
+
+// sessionAdded is what the session added since its baseline (resume,
+// compact); nil when it has none yet (startup) or it cannot be read.
+func sessionAdded(ctx context.Context, snap Snapshot, session string) []rules.Finding {
+	if session == "" || snap.Sessions == nil {
+		return nil
+	}
+	base, ok, err := snap.Sessions.Baseline(ctx, session)
+	if err != nil || !ok {
+		return nil
+	}
+	added, _ := rules.Diff(base, snap.Findings)
+	return added
 }
 
 // Output は Claude Code の hook 出力 JSON を返す。context が空なら nil（何も出力しない）。

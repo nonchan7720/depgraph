@@ -17,7 +17,7 @@ depgraph は検出結果を、レビューのときだけでなくエージェ�
 | 構成 | 内容 |
 |---|---|
 | hook | セッション開始時とプロンプトごとに `depgraph hook session-start` / `prompt`（下記）。depgraph のバイナリが無いとき（後述）、プロジェクトの `.claude/settings.json` が自前で `depgraph hook` を実行しているとき、（セッション開始のみ）claude-hook-gate の `session_start` が実行しているときは何もしないので、文脈が二重に入りません |
-| `/depgraph:setup [init\|update\|review]` | `.depgraph.yml`（コードから読み取れるレイヤー、エントリポイント、ルールのオプション）と `.depgraphignore`、claude-hook-gate を使っていれば `.claude/gate.yaml` の `depgraph gate` ルールと `session_start` を書きます |
+| `/depgraph:setup [init\|update\|review]` | `.depgraph.yml`（コードから読み取れるレイヤー、エントリポイント、ルールのオプション）と `.depgraphignore`、claude-hook-gate を使っていれば `.claude/gate.yaml` の `depgraph gate` の consistency check と `session_start` を書きます |
 | `/depgraph:fix [rule]` | Findings をルールで黙らせるのではなく、コードに合った形で直します（逆向きの import を移す、作り直さず再利用する、未使用コードはつなぐか消す） |
 
 プラグインは claude-hook-gate と同じように、自分のバージョン（作られたリリース）のバイナリをインストールします。
@@ -92,10 +92,13 @@ curl -fsSL https://raw.githubusercontent.com/nonchan7720/depgraph/main/plugin/co
 `depgraph hook <session-start|prompt>` は Neo4j に入っている解析結果を Claude Code の
 文脈へ戻す（読むだけ。スキャンも CLAUDE.md の更新もしない）。
 
-- `session-start`：統計と Findings の要約（severity 順、error を先に）。件数の多いルールは
-  件数と代表例数件に圧縮し、全体を約 4,000 文字に収める（`duplicate-symbol` が 50 件あっても溢れない）。
-  あわせて [`depgraph gate`](#品質ゲートclaude-hook-gate) の基準として、セッション開始時の Findings を記録する
-  （resume・compact では最初の記録を保つ）
+- `session-start`：統計と Findings の要約（severity 順、error を先に）。ルールごとの件数は全件のまま、
+  代表例だけを数件（error は 5 件、それ以外は 3 件）に絞り、全体を約 2,500 文字に収める。タスクと関係なく
+  毎回入るので、`duplicate-symbol` が 50 件あっても溢れない（全件は `depgraph check` と UI にある）。
+  Findings はリポジトリにもともとあった負債として書く: タスクが触れる箇所では意味を持ち、それ以外を
+  変えるかは利用者が決める。あわせて [`depgraph gate`](#品質ゲートclaude-hook-gate) の基準として、セッション開始時の
+  Findings を記録する（resume・compact では最初の記録を保つ）。resume・compact では、セッションがそれ以降に
+  増やした Findings を、開始時からあったものと分けて先に示す
 - `prompt`：同じセッションで前回注入してから新規・解消した Findings だけ。変化が無ければ何も出さない。
   前回状態は `session_id` ごとに Neo4j のプロジェクトのグラフと並べて保存する（`HookSession` ノード）。
   1 プロジェクトにつき新しい 20 セッションまで、7 日より古いものは残さず、プロジェクトと一緒に消える（`projects rm`・`--reset`）。
@@ -132,24 +135,38 @@ hook は他のコマンドと同じ Neo4j を使います（[Neo4j](neo4j.md) �
 ### 品質ゲート（claude-hook-gate）
 
 `prompt` はユーザーがプロンプトを送ったときにしか動きません。エージェントが 1 ターンで多くのファイルを
-書き換える間は、何も届きません。`depgraph gate` はこの穴を埋めるもので、編集のたびとエージェントの終了前に
-コマンドを実行する [claude-hook-gate](https://github.com/nonchan7720/claude-hook-gate)（`.claude/gate.yaml`）の
-チェックとして使います:
+書き換える間は、何も届きません。`depgraph gate` はこの穴を埋めるもので、
+[claude-hook-gate](https://github.com/nonchan7720/claude-hook-gate)（`.claude/gate.yaml`）の consistency check として、
+エージェントの終了時に 1 回実行します:
 
 ```yaml
 rules:
+  # プロジェクトのソースとマニフェストの rule: run_checks に depgraph を足す
+  - match: ["**/*.go", "go.mod"]
+    run: [{ name: vet, cmd: "go vet ./..." }]
+    run_checks: [depgraph]
+
+consistency_checks:
   # depgraph: このセッションで増えた負債（depgraph watch が必要。動いていなければ通す）
-  - match: ["**/*.go", "**/*.{ts,tsx,js,jsx,mjs,cjs}", "**/*.py"]
-    timeout: 60
+  - name: depgraph
+    timeout: 90   # depgraph gate 自身の --timeout（60s）より長く: 遅いときは止められずに通る
     run:
       - { name: depgraph, cmd: "command -v depgraph >/dev/null || exit 0; depgraph gate" }
 ```
 
+- consistency check はエージェントの終了時（Stop / SubagentStop）に、変更ファイルにマッチした rule が
+  `run_checks` で名前を挙げたときだけ実行されます。前回の終了時からそれを予約したすべての rule のファイルが
+  `$CLAUDE_GATE_FILES`（ルート相対）で渡ります。プロジェクトのソースとマニフェストにマッチするすべての rule の
+  `run_checks` に `depgraph` を足してください。ソースにマッチする rule が無ければ、予約するだけの rule を足します
+  （`run: [{ name: depgraph-reserve, cmd: "true" }]`）。
+- `depgraph gate` を rule の `run` に置かないでください: rule は編集のたびに実行されるので、呼び出し元を
+  つなぐ前に書いた関数が、エージェントがまだ呼び出し元を書いている間に `unused-export` として報告されます。
+  終了時には作業が終わっているので、gate が報告するのは残ったものだけです。
 - 変更ファイル（`$CLAUDE_GATE_FILES`、または引数）を `watch` と同じやり方で自分でグラフに反映してから
   ルールを評価するので、`watch` のデバウンスを待ちません。セッション（`$CLAUDE_SESSION_ID`）の基準から
   **増えた** `--fail-on` 以上（既定 `warn`）の Findings を一覧にし、1 件でもあれば exit 1 にします。
-  gate はその一覧をエージェントに渡し、失敗した rule はエージェントの終了時に再実行されるので、
-  **自分が増やした負債が残っている間、エージェントは終われません**（claude-hook-gate は 5 回止めたら諦めます）。
+  gate はその一覧をエージェントに渡して終了を止めるので、**自分が増やした負債が残っている間、
+  エージェントは終われません**（claude-hook-gate は 5 回止めたら諦めます）。
   セッション開始時からあった負債では失敗しません。
 - 基準は `depgraph hook session-start` が記録します。無いときは、最初の gate 実行で変更を反映する前の
   Findings を基準にします。`session_start` フェーズのある claude-hook-gate なら、`settings.json` の
@@ -168,7 +185,7 @@ rules:
   root のプロジェクトが未スキャン、セッションが無い、`--timeout`（既定 `60s`）切れ。
   CLAUDE.md は更新しません。root は `--root`、なければカレントディレクトリの git worktree（`$CLAUDE_PROJECT_DIR` と同じ
   リポジトリの別の worktree のとき。下記）、なければ `$CLAUDE_PROJECT_DIR`、なければカレントディレクトリです。
-- **git worktree で動くエージェント。** claude-hook-gate は `.claude/worktrees/<name>/` 配下のファイルのルールを
+- **git worktree で動くエージェント。** claude-hook-gate は `.claude/worktrees/<name>/` 配下のファイルのルールとチェックを
   その worktree で実行します（`$CLAUDE_PROJECT_DIR` はメインツリーのまま、`$CLAUDE_GATE_FILES` は worktree からの
   相対パス）。gate はこのときメインツリーではなく worktree を、別プロジェクト（`<base>@<name>`。[Projects](neo4j.md#projects) 参照）
   としてメインツリーの `watch` の Neo4j 上で検査するので、`depgraph watch` はメインツリーの 1 つで足ります。

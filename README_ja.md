@@ -59,7 +59,7 @@ depgraph scan --root . --claude-md "" --fail-on warn   # warn 以上の検出結
 |---|---|---|
 | **プラグイン**（Claude Code・Codex） | 下の hook と、`/depgraph:setup`・`/depgraph:fix` | [コーディングエージェント連携](docs/ja/agents.md) |
 | **hook** | セッション開始時に検出結果の要約、以後はプロンプトごとに「増えたもの・解消されたもの」だけ | [hook](docs/ja/agents.md#claude-code-hooks) |
-| **品質ゲート** | 編集のたびに、**このセッションが**増やした負債。残っている間はエージェントが作業を終えられない | [品質ゲート](docs/ja/agents.md#品質ゲートclaude-hook-gate) |
+| **品質ゲート** | エージェントの終了時に、**このセッションが**増やした負債。残っている間はエージェントが作業を終えられない | [品質ゲート](docs/ja/agents.md#品質ゲートclaude-hook-gate) |
 | **MCP App** | 会話の中に表示されるグラフビュー | [MCP App](docs/ja/ui.md#mcp-app) |
 
 ```text

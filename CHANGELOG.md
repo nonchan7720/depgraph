@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.16](https://github.com/nonchan7720/depgraph/compare/v0.1.15...v0.1.16) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update patch updates ([#104](https://github.com/nonchan7720/depgraph/issues/104)) ([939af8a](https://github.com/nonchan7720/depgraph/commit/939af8a112d8b6afa99851e9b78561ad4d84c1f6))
+* **hook:** describe pre-existing findings instead of ordering fixes, and run the gate at stop ([#106](https://github.com/nonchan7720/depgraph/issues/106)) ([dc1e71b](https://github.com/nonchan7720/depgraph/commit/dc1e71b4602376c059eb63615ab263117a194a6c))
+* stop writing CLAUDE.md by default and drop the procedure from its section ([#108](https://github.com/nonchan7720/depgraph/issues/108)) ([d7c4cff](https://github.com/nonchan7720/depgraph/commit/d7c4cff309be3b4669a4dc739f04019bcc959ca9))
+
 ## [0.1.15](https://github.com/nonchan7720/depgraph/compare/v0.1.14...v0.1.15) (2026-12-07)
 
 

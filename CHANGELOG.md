@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.17](https://github.com/nonchan7720/depgraph/compare/v0.1.16...v0.1.17) (2026-12-12)
+
+
+### Features
+
+* report what a change reaches (depgraph impact, MCP change_impact and list_findings) ([#110](https://github.com/nonchan7720/depgraph/issues/110)) ([0cd04ff](https://github.com/nonchan7720/depgraph/commit/0cd04ff15ca7779f28609e0c5f704330ee9be9df))
+
 ## [0.1.16](https://github.com/nonchan7720/depgraph/compare/v0.1.15...v0.1.16) (2026-12-09)
 
 

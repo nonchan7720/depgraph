@@ -87,6 +87,14 @@ curl -fsSL https://raw.githubusercontent.com/nonchan7720/depgraph/main/plugin/co
 - 下記の品質ゲートは、claude-hook-gate の Codex プラグインでも同じように動きます（`.agents/gate.yaml`、
   次に `.claude/gate.yaml` を読みます）。
 
+## 変更の影響範囲
+
+エージェントは関数を変える前に、誰がそれに頼っているかを知る必要があり、変えた後には、どのテストを実行すべきかを
+知る必要があります。`depgraph impact` はグラフからその両方に答えます（[変更の影響範囲](commands.md#変更の影響範囲)）。
+変更された宣言を呼ぶ別ファイルの関数、変更ファイルに依存するファイル、そこに届くテストファイルです。
+`/depgraph:fix` はコードを動かす前にこれを実行します。MCP サーバー（`depgraph mcp`、[MCP App](ui.md#mcp-app)）を
+使うエージェントは、同じことを `change_impact` ツールで、ルールやパスで絞った Findings を `list_findings` で聞けます。
+
 ## Claude Code hooks
 
 `depgraph hook <session-start|prompt>` は Neo4j に入っている解析結果を Claude Code の

@@ -36,6 +36,8 @@ that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps) (Claud
 | `show_dependency_graph` | model, app | re-runs the rules, answers a summary of the findings and opens the graph view (`ui://depgraph/graph.html`) |
 | `graph_view` | app | the folded graph, same JSON as `GET /api/graph` |
 | `package_detail` | app | one package, same JSON as `GET /api/package` |
+| `change_impact` | model | what a change reaches: the declarations the changed lines touch, their callers in other files, the files that depend on the changed files and the tests to run. `files` (`path`, `path:12`, `path:12-30`), else what git shows (`base`: since HEAD forked from that branch); `depth`, `limit`. The same report as [`depgraph impact`](commands.md#impact-of-a-change), in text and as structured content |
+| `list_findings` | model | re-runs the rules and lists the findings, filtered by `rules` and by a `path` the finding names (a file or a directory prefix); `limit` |
 
 - The view runs in the host's sandbox with no network access, so it is built as one self-contained HTML
   (`vite build --mode mcp-app` into `pkg/interfaces/handler/mcpapp/dist/`, embedded like the browser UI) and
@@ -43,4 +45,6 @@ that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps) (Claud
   instead of a Web Worker (the sandbox allows no worker script)
 - There is no event stream: `refresh` in the header re-runs the rules and reloads, and so does the model
   calling `show_dependency_graph` again. `fullscreen` appears when the host offers it
+- `change_impact` and `list_findings` open no view: they answer the model in text. Unlike the
+  `impact` command, `change_impact` does not write the graph: it reads what `watch` keeps up to date
 - Logs go to stderr; stdout carries the protocol

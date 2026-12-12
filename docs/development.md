@@ -31,7 +31,7 @@ only that project, so other projects are never touched. Remove it with
 - [x] Rule configuration in `.depgraph.yml` (layers, forbidden imports, severities, ignore)
 - [x] Monorepos: layers per component (`components:`, a `.depgraph.yml` per directory)
 - [x] MCP server showing the browser UI as an MCP App (`depgraph mcp`)
-- [ ] MCP tools to query the graph directly (dependents, unused code, duplicates) from Claude Code / Cursor
+- [x] MCP tools to query the graph directly from Claude Code / Cursor: what a change reaches (`change_impact`: callers, dependent files, the tests to run; also `depgraph impact`) and the findings by rule and path (`list_findings`)
 - [x] depgraph provides Neo4j itself in a container (docker / podman / nerdctl), ephemeral or persistent
 - [ ] `local` Neo4j provider: run a Neo4j installation (`NEO4J_HOME` or `neo4j` on `PATH`) as a child process, data in a per-run directory, loopback only
 

@@ -63,7 +63,8 @@ depgraph scan --root . --fail-on warn   # warn 以上の検出結果があれば
 | **プラグイン**（Claude Code・Codex） | 下の hook と、`/depgraph:setup`・`/depgraph:fix` | [コーディングエージェント連携](docs/ja/agents.md) |
 | **hook** | セッション開始時に検出結果の要約、以後はプロンプトごとに「増えたもの・解消されたもの」だけ | [hook](docs/ja/agents.md#claude-code-hooks) |
 | **品質ゲート** | エージェントの終了時に、**このセッションが**増やした負債。残っている間はエージェントが作業を終えられない | [品質ゲート](docs/ja/agents.md#品質ゲートclaude-hook-gate) |
-| **MCP App** | 会話の中に表示されるグラフビュー | [MCP App](docs/ja/ui.md#mcp-app) |
+| **変更の影響範囲** | 関数を変える前に、誰が呼んでいてどのファイルが依存しているか。変えた後に、実行すべきテスト（`depgraph impact`、または MCP ツール `change_impact`） | [影響範囲](docs/ja/commands.md#変更の影響範囲) |
+| **MCP サーバー** | 会話の中に表示されるグラフビューと、グラフを問い合わせるツール（`change_impact`・`list_findings`） | [MCP App](docs/ja/ui.md#mcp-app) |
 
 ```text
 /plugin marketplace add nonchan7720/depgraph

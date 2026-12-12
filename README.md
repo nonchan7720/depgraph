@@ -63,7 +63,8 @@ Keep `depgraph watch` running, then:
 | **Plugin** (Claude Code, Codex) | the hooks below, plus `/depgraph:setup` and `/depgraph:fix` | [Coding agents](docs/agents.md) |
 | **Hooks** | a summary of the findings at session start, and on every prompt only what appeared or was resolved since | [Hooks](docs/agents.md#claude-code-hooks) |
 | **Quality gate** | when the agent stops, the debt *this session* added; it cannot finish while that remains | [Quality gate](docs/agents.md#quality-gate-claude-hook-gate) |
-| **MCP App** | the graph view inside the conversation | [MCP App](docs/ui.md#mcp-app) |
+| **Impact of a change** | before it changes a function, who calls it and which files depend on it; after, the tests to run (`depgraph impact`, or the MCP tool `change_impact`) | [Impact](docs/commands.md#impact-of-a-change) |
+| **MCP server** | the graph view inside the conversation, and tools to ask the graph (`change_impact`, `list_findings`) | [MCP App](docs/ui.md#mcp-app) |
 
 ```text
 /plugin marketplace add nonchan7720/depgraph

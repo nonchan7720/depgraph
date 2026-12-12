@@ -88,6 +88,15 @@ version directory) and trust the hooks again.
 - The quality gate below works the same under Codex with claude-hook-gate's Codex plugin, which
   reads `.agents/gate.yaml` first, then `.claude/gate.yaml`.
 
+## Impact of a change
+
+Before an agent changes a function, it needs to know who relies on it; after, which tests to run.
+`depgraph impact` answers both from the graph ([Impact of a change](commands.md#impact-of-a-change)):
+the functions of other files that call the changed declarations, the files that depend on the
+changed files and the test files that reach them. `/depgraph:fix` runs it before it moves code. An
+agent with the MCP server (`depgraph mcp`, [MCP App](ui.md#mcp-app)) asks the same with the
+`change_impact` tool, and the findings of a rule or a path with `list_findings`.
+
 ## Claude Code hooks
 
 `depgraph hook <session-start|prompt>` feeds the findings already in Neo4j back into

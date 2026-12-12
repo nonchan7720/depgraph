@@ -1,6 +1,6 @@
 {
   "name": "depgraph-mcp",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "depgraph's MCP server for Claude Code: tools to ask the dependency graph what a change reaches (callers, dependent files, the tests to run) and for the findings of given rules or paths, and the graph UI as an MCP App. Optional: install it next to the depgraph plugin. Installs the depgraph binary of its version from the GitHub release (sha256-verified) when it is not cached.",
   "author": {
     "name": "nonchan7720"

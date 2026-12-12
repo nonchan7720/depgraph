@@ -483,6 +483,7 @@ pkg/interfaces/
 
 web/                                     browser UI source (Vite + TypeScript, Cytoscape + elkjs), embedded into the binary
 plugin/                                  Claude Code and Codex plugin (hooks, skills)
+plugin-mcp/                              optional Claude Code plugin: the MCP server
 ```
 
 The analysis backend is pluggable through `graph.Resolver`: tree-sitter today, refined by LSP

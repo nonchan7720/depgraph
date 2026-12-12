@@ -29,7 +29,8 @@ API: `GET /api/graph`（パッケージ・辺・findings・stats）、`GET /api/
 }
 ```
 
-（Claude Code: `claude mcp add depgraph -- depgraph mcp --root /path/to/repo`）
+（Claude Code: `claude mcp add depgraph -- depgraph mcp --root /path/to/repo`。または開いたプロジェクトで動かす
+`depgraph-mcp` プラグインをインストールします: [MCP サーバーのプラグイン](agents.md#mcp-サーバーのプラグイン任意)）
 
 | tool | 見えるもの | 内容 |
 |---|---|---|

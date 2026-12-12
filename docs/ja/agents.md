@@ -36,6 +36,21 @@ sha256 を照合してから `depgraph` を `${XDG_CACHE_HOME:-~/.cache}/depgrap
 動かしておいてください（`PATH` 上の `depgraph` が必要です。[インストール](install.md) を参照）。下記の claude-hook-gate の
 設定も同様です。
 
+### MCP サーバーのプラグイン（任意）
+
+[MCP サーバー](ui.md#mcp-app) は同じマーケットプレイスの 2 つ目のプラグイン `depgraph-mcp` なので、Claude Code で
+動かすかどうかをインストール時に選べます:
+
+```text
+/plugin install depgraph-mcp@depgraph
+```
+
+サーバー `depgraph` を 1 つ宣言し、`depgraph mcp --root <Claude Code が開いたプロジェクト>` を同じラッパー
+（`plugin-mcp/scripts/depgraph`。プラグインは自分の中のファイルしか参照できないため、上のラッパーのコピーです）から
+実行するので、同じキャッシュ済みのバイナリを使います。hook とスキルは含まないので、`depgraph` の代わりではなく一緒に
+インストールしてください。後から止めるにはプラグインをアンインストールするか、`/mcp` でプロジェクトごとにサーバーを
+無効にします。
+
 ## Codex プラグイン
 
 同じ `plugin/` ディレクトリは [Codex](https://developers.openai.com/codex) のプラグインでもあり、

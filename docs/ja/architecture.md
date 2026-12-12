@@ -468,6 +468,7 @@ pkg/interfaces/
 
 web/                                     ブラウザ UI のソース（Vite + TypeScript、Cytoscape + elkjs）。バイナリに埋め込む
 plugin/                                  Claude Code と Codex のプラグイン（hook、スキル）
+plugin-mcp/                              任意の Claude Code プラグイン: MCP サーバー
 ```
 
 解析バックエンドは `graph.Resolver` で差し替えられます。現在は tree-sitter で、`watch` 中は LSP が精密化します。

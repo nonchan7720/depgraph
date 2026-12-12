@@ -29,7 +29,8 @@ that supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps) (Claud
 }
 ```
 
-(Claude Code: `claude mcp add depgraph -- depgraph mcp --root /path/to/repo`)
+(Claude Code: `claude mcp add depgraph -- depgraph mcp --root /path/to/repo`, or install the
+`depgraph-mcp` plugin, which runs it on the opened project: [MCP server plugin](agents.md#mcp-server-plugin-optional))
 
 | tool | visible to | what it does |
 |---|---|---|

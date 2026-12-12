@@ -83,3 +83,38 @@ func TestParseHonoursIgnoreFileUnderRoot(t *testing.T) {
 		t.Errorf("parse output paths = %v, want [keep/a.go]", paths)
 	}
 }
+
+// A --root that is a symlink to the repository is the repository: the file
+// walks do not descend into a symlink, so it is resolved (a scan of it found
+// no file). A symlink above the root is kept as given.
+func TestPrepareResolvesSymlinkRoot(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(dir, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(repo, link); err != nil {
+		t.Skip(err)
+	}
+	o := &options{root: link, ignoreFile: ""}
+	if err := o.prepare(); err != nil {
+		t.Fatal(err)
+	}
+	if o.root != repo {
+		t.Errorf("root = %s, want %s", o.root, repo)
+	}
+	if err := os.MkdirAll(filepath.Join(link, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	o = &options{root: filepath.Join(link, "sub"), ignoreFile: ""}
+	if err := o.prepare(); err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(link, "sub"); o.root != want {
+		t.Errorf("root = %s, want %s (a symlink above the root is kept)", o.root, want)
+	}
+}

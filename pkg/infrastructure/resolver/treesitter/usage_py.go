@@ -15,6 +15,22 @@ type pyBinding struct {
 	alias string
 	// from: `from m import n` binds n to (m, n).
 	fromSpec, fromName string
+	// prev is an earlier import bound to the same name: the alternatives of
+	// `if ...: from p import a as m / else: from p import b as m` or of
+	// `try: import x / except ImportError: import y as x` are all used.
+	prev *pyBinding
+}
+
+// pyRebind binds name to b, keeping an earlier, different import of the name
+// as an alternative.
+func pyRebind(bind map[string]*pyBinding, name string, b *pyBinding) {
+	for o := bind[name]; o != nil; o = o.prev {
+		if o.alias == b.alias && o.fromSpec == b.fromSpec && o.fromName == b.fromName && len(o.specs) == 0 && len(b.specs) == 0 {
+			return
+		}
+	}
+	b.prev = bind[name]
+	bind[name] = b
 }
 
 // Python usage:
@@ -70,7 +86,7 @@ func (u *usageCollector) pyFile(root *gts.Node) {
 					u.mainGuard = true
 				}
 			}
-		case "expression_statement":
+		case "expression_statement", "assignment", "augmented_assignment":
 			u.pyDunderAll(n)
 		}
 		declared := x.declNames(n)
@@ -90,7 +106,7 @@ func (u *usageCollector) pyImport(n *gts.Node, bind map[string]*pyBinding) {
 			top, _, _ := strings.Cut(spec, ".")
 			b := bind[top]
 			if b == nil || b.alias != "" || b.fromSpec != "" {
-				b = &pyBinding{}
+				b = &pyBinding{prev: b}
 				bind[top] = b
 			}
 			b.specs = append(b.specs, spec)
@@ -100,7 +116,7 @@ func (u *usageCollector) pyImport(n *gts.Node, bind map[string]*pyBinding) {
 			u.use(spec, "")
 			u.pyLoad(spec, "")
 			if alias != "" {
-				bind[alias] = &pyBinding{alias: spec}
+				pyRebind(bind, alias, &pyBinding{alias: spec})
 			}
 		}
 	}
@@ -127,7 +143,7 @@ func (u *usageCollector) pyImportFrom(n *gts.Node, bind map[string]*pyBinding) {
 			name := x.text(c)
 			u.use(mod, name)
 			u.pyLoad(mod, name)
-			bind[name] = &pyBinding{fromSpec: mod, fromName: name}
+			pyRebind(bind, name, &pyBinding{fromSpec: mod, fromName: name})
 		case "aliased_import":
 			name := x.fieldText(c, "name")
 			alias := x.fieldText(c, "alias")
@@ -139,19 +155,24 @@ func (u *usageCollector) pyImportFrom(n *gts.Node, bind map[string]*pyBinding) {
 			if alias == "" {
 				alias = name
 			}
-			bind[alias] = &pyBinding{fromSpec: mod, fromName: name}
+			pyRebind(bind, alias, &pyBinding{fromSpec: mod, fromName: name})
 		}
 	}
 }
 
 // pyDunderAll keeps the names of `__all__ = [...]`: the module declares them
 // public on purpose.
+// This grammar gives a top-level assignment as the module's child itself, not
+// wrapped in an expression_statement.
 func (u *usageCollector) pyDunderAll(n *gts.Node) {
 	x := u.x
-	if n.NamedChildCount() == 0 {
-		return
+	a := n
+	if x.typ(n) == "expression_statement" {
+		if n.NamedChildCount() == 0 {
+			return
+		}
+		a = n.NamedChild(0)
 	}
-	a := n.NamedChild(0)
 	if x.typ(a) != "assignment" && x.typ(a) != "augmented_assignment" {
 		return
 	}
@@ -228,10 +249,12 @@ func (x *extractor) pyDotted(n *gts.Node) (string, bool) {
 }
 
 // pyBindingUse records the use of rest (dotted, "*" for the bound object
-// itself) through binding b named head.
+// itself) through binding b named head and through its alternatives.
 func (u *usageCollector) pyBindingUse(b *pyBinding, head, rest string) {
-	if spec, name := pyBindingRef(b, head, rest); spec != "" {
-		u.use(spec, name)
+	for ; b != nil; b = b.prev {
+		if spec, name := pyBindingRef(b, head, rest); spec != "" {
+			u.use(spec, name)
+		}
 	}
 }
 

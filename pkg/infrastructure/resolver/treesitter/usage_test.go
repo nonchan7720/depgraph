@@ -356,6 +356,55 @@ importlib.import_module(f"pkg.plugins.{n}")
 	}
 }
 
+// The names of __all__ (assigned or extended) are public on purpose.
+func TestUsagePythonDunderAll(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "pyproject.toml", "[project]\nname = \"pkg\"\n")
+	writeFile(t, root, "pkg/m.py", `__all__ = [
+    "A",
+    "b",
+]
+__all__ += ("C",)
+
+
+class A(Exception):
+    pass
+`)
+	r := New()
+	t.Cleanup(r.Close)
+	u := usage(t, r, root, "pkg/m.py")
+	if got := strings.Join(u.Keep, ","); got != "A,C,b" {
+		t.Errorf("keep = %q, want A,C,b", got)
+	}
+}
+
+// A name bound by several imports (alternatives under if/else or
+// try/except ImportError) uses every one of them.
+func TestUsagePythonAlternativeImports(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "pyproject.toml", "[project]\nname = \"pkg\"\n")
+	for _, f := range []string{"pkg/__init__.py", "pkg/real.py", "pkg/null.py", "pkg/fast.py", "pkg/slow.py"} {
+		writeFile(t, root, f, "")
+	}
+	writeFile(t, root, "pkg/x.py", `try:
+    import pkg.fast as impl
+except ImportError:
+    import pkg.slow as impl
+
+def get(name):
+    if on:
+        from pkg import real as trans
+    else:
+        from pkg import null as trans
+    impl.run()
+    return getattr(trans, name)
+`)
+	r := New()
+	t.Cleanup(r.Close)
+	u := usage(t, r, root, "pkg/x.py")
+	wantUses(t, u.Uses, "pkg#real.*", "pkg#null.*", "pkg/fast.py#run", "pkg/slow.py#run")
+}
+
 func TestUsageGo(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "go.mod", "module example.com/m\n")

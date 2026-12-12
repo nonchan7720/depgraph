@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/nonchan7720/depgraph/pkg/domain/graph"
@@ -108,6 +109,31 @@ func (a *app) fullScan(ctx context.Context) error {
 	}
 	a.project.LastScanAt = time.Now()
 	return a.projects.Upsert(ctx, a.project)
+}
+
+// apply brings the graph up to date with the changed files (root-relative;
+// a missing one is removed) as watch does: a configuration file import
+// resolution reads rescans everything, source files are parsed again. When
+// it changed the graph it also evaluated the rules on it (the notifier saw
+// the result); it reports whether it did.
+func (a *app) apply(ctx context.Context, files []string) (bool, error) {
+	var rels []string
+	for _, rel := range files {
+		if !resolver.ShouldSkipPath(rel) && !slices.Contains(rels, rel) {
+			rels = append(rels, rel)
+		}
+	}
+	config, sources := splitChanges(rels, a.resolver.IsConfigFile, a.resolver.Supports)
+	switch {
+	case len(config) > 0: // import resolution changed
+		if err := a.fullScan(ctx); err != nil {
+			return false, err
+		}
+		return true, a.svc.Evaluate(ctx)
+	case len(sources) > 0:
+		return true, a.svc.HandleChanges(ctx, sources) // evaluates
+	}
+	return false, nil
 }
 
 // close releases the Neo4j driver and the provided Neo4j (an ephemeral

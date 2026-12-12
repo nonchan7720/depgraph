@@ -16,7 +16,6 @@ import (
 	"github.com/nonchan7720/depgraph/pkg/domain/view"
 	"github.com/nonchan7720/depgraph/pkg/infrastructure/repository/hooksession"
 	projectrepo "github.com/nonchan7720/depgraph/pkg/infrastructure/repository/project"
-	"github.com/nonchan7720/depgraph/pkg/infrastructure/resolver"
 	"github.com/nonchan7720/depgraph/pkg/infrastructure/resolver/treesitter"
 	"github.com/nonchan7720/depgraph/pkg/infrastructure/workspace"
 	"github.com/nonchan7720/depgraph/pkg/interfaces/handler/hook"
@@ -152,22 +151,8 @@ func runGateCheck(parent context.Context, o *options, session string, files []st
 	d := hook.GateDeps{
 		Sessions: hooksession.New(st, a.project.Key),
 		Apply: func(ctx context.Context, files []string) error {
-			var rels []string
-			for _, rel := range files {
-				if !resolver.ShouldSkipPath(rel) && !slices.Contains(rels, rel) {
-					rels = append(rels, rel)
-				}
-			}
-			config, sources := splitChanges(rels, a.resolver.IsConfigFile, a.resolver.Supports)
-			switch {
-			case len(config) > 0: // import resolution changed: as watch does
-				fresh = false
-				return a.fullScan(ctx)
-			case len(sources) > 0:
-				fresh = false
-				return a.svc.HandleChanges(ctx, sources) // evaluates
-			}
-			return nil
+			_, err := a.apply(ctx, files) // evaluates what it changed: the notifier sets fresh
+			return err
 		},
 		Evaluate: func(ctx context.Context) ([]rules.Finding, error) {
 			if !fresh {

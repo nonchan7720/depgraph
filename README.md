@@ -63,12 +63,39 @@ Keep `depgraph watch` running, then:
 | **Plugin** (Claude Code, Codex) | the hooks below, plus `/depgraph:setup` and `/depgraph:fix` | [Coding agents](docs/agents.md) |
 | **Hooks** | a summary of the findings at session start, and on every prompt only what appeared or was resolved since | [Hooks](docs/agents.md#claude-code-hooks) |
 | **Quality gate** | when the agent stops, the debt *this session* added; it cannot finish while that remains | [Quality gate](docs/agents.md#quality-gate-claude-hook-gate) |
-| **MCP App** | the graph view inside the conversation | [MCP App](docs/ui.md#mcp-app) |
+| **Impact of a change** | before it changes a function, who calls it and which files depend on it; after, the tests to run (`depgraph impact`, or the MCP tool `change_impact`) | [Impact](docs/commands.md#impact-of-a-change) |
+| **MCP server** | the graph view inside the conversation, and tools to ask the graph (`change_impact`, `list_findings`); optional at plugin install | [MCP server](#mcp-server) |
 
 ```text
 /plugin marketplace add nonchan7720/depgraph
 /plugin install depgraph@depgraph
+/plugin install depgraph-mcp@depgraph   # optional: the MCP server below
 ```
+
+### MCP server
+
+`depgraph mcp` is an MCP server (stdio) over the graph `watch` keeps up to date. With it the agent
+asks the graph itself instead of reading the code to guess:
+
+| tool | what the agent asks |
+|---|---|
+| `change_impact` | what a change reaches: the declarations the changed lines touch, their callers in other files, the files that depend on them and the tests to run (changed files and lines, or what git shows) |
+| `list_findings` | the findings of given rules, or of a file or directory |
+| `show_dependency_graph` | a summary of the findings, and the graph view inside the conversation (in hosts that support MCP Apps) |
+
+The server is a plugin of its own, so it is chosen at install time: install `depgraph-mcp` next to
+`depgraph` (above) to have it, leave it out to keep only the hooks and skills. It runs on the
+project Claude Code opened, with the plugin's binary. Without the plugin, or in another host:
+
+```bash
+claude mcp add depgraph -- depgraph mcp --root /path/to/repo   # Claude Code
+```
+
+```json
+{ "mcpServers": { "depgraph": { "command": "depgraph", "args": ["mcp", "--root", "/path/to/repo"] } } }
+```
+
+[MCP App](docs/ui.md#mcp-app) lists every tool and its parameters.
 
 ## How it works
 

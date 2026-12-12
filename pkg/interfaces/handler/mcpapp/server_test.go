@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/nonchan7720/depgraph/pkg/domain/impact"
 	"github.com/nonchan7720/depgraph/pkg/domain/rules"
 	"github.com/nonchan7720/depgraph/pkg/domain/view"
 	"github.com/nonchan7720/depgraph/pkg/interfaces/handler/ui"
@@ -21,6 +22,11 @@ type fakeSource struct {
 	refreshes int
 	findings  []rules.Finding
 	pkgErr    error
+	// change_impact: the query asked and the base git was asked for
+	query    impact.Query
+	base     string
+	changes  []impact.Change
+	analysed int // refreshes when Impact was called
 }
 
 func (f *fakeSource) Graph(_ context.Context, o ui.ViewOptions) (*ui.GraphResponse, error) {
@@ -41,6 +47,22 @@ func (f *fakeSource) Package(_ context.Context, key string) (*view.PackageDetail
 }
 
 func (f *fakeSource) Refresh(context.Context) error { f.refreshes++; return nil }
+
+func (f *fakeSource) Impact(_ context.Context, q impact.Query) (*impact.Report, error) {
+	f.query, f.analysed = q, f.refreshes
+	r := &impact.Report{Changed: []string{}, NotInGraph: []string{}, Depth: 2}
+	for _, c := range q.Changes {
+		r.Changed = append(r.Changed, c.File)
+	}
+	r.Callers = []impact.CallEdge{{Caller: impact.Function{File: "web/h.go", Name: "Get", Line: 7}, Callee: impact.Function{File: "svc/a.go", Name: "Find"}}}
+	r.CallersTotal = 1
+	return r, nil
+}
+
+func (f *fakeSource) Changes(_ context.Context, base string) ([]impact.Change, error) {
+	f.base = base
+	return f.changes, nil
+}
 
 var builtApp = fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>depgraph</title><script>/*inline*/</script>")}}
 
@@ -235,5 +257,111 @@ func TestPackageToolErrors(t *testing.T) {
 func TestEmbeddedAppHasPlaceholder(t *testing.T) {
 	if _, err := embeddedApp().Open(".gitkeep"); err != nil {
 		t.Fatalf("dist/.gitkeep missing from embed: %v", err)
+	}
+}
+
+// The query tools are for the model, and read only.
+func TestQueryToolsAreForTheModel(t *testing.T) {
+	ts := tools(t, connect(t, &fakeSource{}, builtApp))
+	for _, name := range []string{ImpactTool, FindingsTool} {
+		tl, ok := ts[name]
+		if !ok {
+			t.Fatalf("missing tool %s", name)
+		}
+		if tl.Annotations == nil || !tl.Annotations.ReadOnlyHint {
+			t.Errorf("%s should be annotated read-only", name)
+		}
+		if u := toolUI(t, tl); u != nil {
+			t.Errorf("%s has _meta.ui %v: it opens no view", name, u)
+		}
+	}
+}
+
+func callText(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any) (string, *mcp.CallToolResult) {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError {
+		return res.Content[0].(*mcp.TextContent).Text, res
+	}
+	return res.Content[0].(*mcp.TextContent).Text, res
+}
+
+// change_impact re-runs the rules (which links the graph) and analyses the
+// files given, with their lines, or else what git shows against the base.
+func TestImpactTool(t *testing.T) {
+	src := &fakeSource{changes: []impact.Change{{File: "svc/a.go", Lines: []impact.LineRange{{From: 3, To: 4}}}}}
+	cs := connect(t, src, builtApp)
+
+	text, res := callText(t, cs, ImpactTool, map[string]any{"files": []string{"svc/a.go:3-4", "web/h.go"}, "depth": 3, "limit": 10})
+	if res.IsError {
+		t.Fatalf("isError: %s", text)
+	}
+	want := impact.Query{Changes: []impact.Change{{File: "svc/a.go", Lines: []impact.LineRange{{From: 3, To: 4}}}, {File: "web/h.go"}}, Depth: 3, Limit: 10}
+	if !reflect.DeepEqual(src.query, want) {
+		t.Errorf("query = %+v, want %+v", src.query, want)
+	}
+	if src.analysed != 1 {
+		t.Errorf("analysed after %d refreshes, want 1 (the linked graph is brought up to date first)", src.analysed)
+	}
+	if !strings.Contains(text, "svc/a.go#Find <- web/h.go:7 Get") {
+		t.Errorf("text = %q", text)
+	}
+	b, _ := json.Marshal(res.StructuredContent)
+	if !strings.Contains(string(b), `"callersTotal":1`) {
+		t.Errorf("structured = %s", b)
+	}
+
+	// no files: git's changes against the base
+	if text, res := callText(t, cs, ImpactTool, map[string]any{"base": "main"}); res.IsError || src.base != "main" ||
+		!reflect.DeepEqual(src.query.Changes, src.changes) {
+		t.Errorf("from git: base %q, query %+v, text %q", src.base, src.query, text)
+	}
+	// nothing changed
+	src.changes = nil
+	if text, _ := callText(t, cs, ImpactTool, nil); text != "no changes" {
+		t.Errorf("no changes: %q", text)
+	}
+	if text, res := callText(t, cs, ImpactTool, map[string]any{"files": []string{"../x.go"}}); !res.IsError || !strings.Contains(text, "outside") {
+		t.Errorf("a path outside: %q", text)
+	}
+}
+
+// list_findings filters the current findings by rule and by text.
+func TestFindingsTool(t *testing.T) {
+	src := &fakeSource{findings: []rules.Finding{
+		{Rule: "import-cycle", Severity: "error", Message: "cycle a -> b -> a"},
+		{Rule: "unused-export", Severity: "warn", Message: "pkg/a/x.go:3 Foo is never used"},
+		{Rule: "unused-export", Severity: "warn", Message: "pkg/b/y.go:9 Bar is never used"},
+		{Rule: "duplicate-code", Severity: "warn", Message: "identical logic in 2 places: pkg/a/x.go:10-20 f, pkg/c/z.go:1-11 g"},
+	}}
+	cs := connect(t, src, builtApp)
+	for _, c := range []struct {
+		args map[string]any
+		want []string
+	}{
+		{nil, []string{"cycle a -> b -> a", "Foo", "Bar", "identical logic"}},
+		{map[string]any{"rules": []string{"unused-export"}}, []string{"Foo", "Bar"}},
+		{map[string]any{"path": "pkg/a/"}, []string{"Foo", "identical logic"}},
+		{map[string]any{"rules": []string{"unused-export", "duplicate-code"}, "path": "pkg/a/", "limit": 1}, []string{"Foo", "1 more"}},
+	} {
+		text, res := callText(t, cs, FindingsTool, c.args)
+		if res.IsError {
+			t.Fatalf("%v: %s", c.args, text)
+		}
+		lines := strings.Count(text, "\n- ")
+		for _, w := range c.want {
+			if !strings.Contains(text, w) {
+				t.Errorf("%v: text lacks %q:\n%s", c.args, w, text)
+			}
+		}
+		if n := len(c.want); !strings.Contains(text, "more") && lines != n {
+			t.Errorf("%v: %d findings listed, want %d:\n%s", c.args, lines, n, text)
+		}
+	}
+	if src.refreshes != 4 {
+		t.Errorf("refreshes = %d, want one per call", src.refreshes)
 	}
 }

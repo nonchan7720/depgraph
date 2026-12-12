@@ -63,12 +63,39 @@ depgraph scan --root . --fail-on warn   # warn 以上の検出結果があれば
 | **プラグイン**（Claude Code・Codex） | 下の hook と、`/depgraph:setup`・`/depgraph:fix` | [コーディングエージェント連携](docs/ja/agents.md) |
 | **hook** | セッション開始時に検出結果の要約、以後はプロンプトごとに「増えたもの・解消されたもの」だけ | [hook](docs/ja/agents.md#claude-code-hooks) |
 | **品質ゲート** | エージェントの終了時に、**このセッションが**増やした負債。残っている間はエージェントが作業を終えられない | [品質ゲート](docs/ja/agents.md#品質ゲートclaude-hook-gate) |
-| **MCP App** | 会話の中に表示されるグラフビュー | [MCP App](docs/ja/ui.md#mcp-app) |
+| **変更の影響範囲** | 関数を変える前に、誰が呼んでいてどのファイルが依存しているか。変えた後に、実行すべきテスト（`depgraph impact`、または MCP ツール `change_impact`） | [影響範囲](docs/ja/commands.md#変更の影響範囲) |
+| **MCP サーバー** | 会話の中に表示されるグラフビューと、グラフを問い合わせるツール（`change_impact`・`list_findings`）。プラグインのインストール時に選択 | [MCP サーバー](#mcp-サーバー) |
 
 ```text
 /plugin marketplace add nonchan7720/depgraph
 /plugin install depgraph@depgraph
+/plugin install depgraph-mcp@depgraph   # 任意: 下の MCP サーバー
 ```
+
+### MCP サーバー
+
+`depgraph mcp` は、`watch` が最新に保つグラフを引く MCP サーバー（stdio）です。エージェントはコードを読んで
+推測する代わりに、グラフに直接問い合わせます。
+
+| tool | エージェントが問い合わせること |
+|---|---|
+| `change_impact` | 変更の影響範囲: 変更行に掛かる宣言、他ファイルからの呼び出し元、依存しているファイル、実行すべきテスト（変更したファイルと行、または git の差分から） |
+| `list_findings` | 指定したルール、またはファイル・ディレクトリの検出結果 |
+| `show_dependency_graph` | 検出結果の要約と、会話の中のグラフビュー（MCP Apps に対応したホストで） |
+
+サーバーは独立したプラグインなので、インストール時に選べます。使うなら `depgraph` と一緒に `depgraph-mcp` を
+インストールし（上記）、hook とスキルだけでよければ入れません。Claude Code が開いたプロジェクトを対象に、
+プラグインのバイナリで動きます。プラグインを使わない場合や、ほかのホストでは次のように登録します。
+
+```bash
+claude mcp add depgraph -- depgraph mcp --root /path/to/repo   # Claude Code
+```
+
+```json
+{ "mcpServers": { "depgraph": { "command": "depgraph", "args": ["mcp", "--root", "/path/to/repo"] } } }
+```
+
+ツールとパラメータの一覧は [MCP App](docs/ja/ui.md#mcp-app) にあります。
 
 ## 仕組み
 

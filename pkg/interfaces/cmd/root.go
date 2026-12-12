@@ -98,6 +98,7 @@ agent (hooks), the terminal and a browser UI.`,
 		newInitCommand(o),
 		newScanCommand(o),
 		newCheckCommand(o),
+		newImpactCommand(o),
 		newWatchCommand(o),
 		newServeCommand(o),
 		newMCPCommand(o),
@@ -115,10 +116,17 @@ agent (hooks), the terminal and a browser UI.`,
 }
 
 // prepare makes root absolute and registers the ignore file and --exclude patterns.
+// A root that is itself a symlink is resolved: the file walks do not descend
+// into a symlink. One above it is kept, so a project's root stays as given.
 func (o *options) prepare() error {
 	abs, err := filepath.Abs(o.root)
 	if err != nil {
 		return err
+	}
+	if fi, err := os.Lstat(abs); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		if real, err := filepath.EvalSymlinks(abs); err == nil {
+			abs = real
+		}
 	}
 	o.root = abs
 	// .depgraphignore patterns are repo-relative, so the file is looked up

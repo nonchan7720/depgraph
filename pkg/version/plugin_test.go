@@ -64,8 +64,9 @@ func TestClaudeCodePlugin(t *testing.T) {
 		Plugins []struct{ Name, Source string }
 	}
 	readJSON(t, filepath.Join(root, ".claude-plugin", "marketplace.json"), &market)
-	if market.Name == "" || market.Owner.Name == "" || len(market.Plugins) != 1 ||
-		market.Plugins[0].Name != manifest.Name || market.Plugins[0].Source != "./plugin" {
+	if market.Name == "" || market.Owner.Name == "" || len(market.Plugins) != 2 ||
+		market.Plugins[0].Name != manifest.Name || market.Plugins[0].Source != "./plugin" ||
+		market.Plugins[1].Name != "depgraph-mcp" || market.Plugins[1].Source != "./plugin-mcp" {
 		t.Errorf("marketplace.json = %+v", market)
 	}
 
@@ -105,6 +106,60 @@ func TestClaudeCodePlugin(t *testing.T) {
 		if m == nil || string(m[1]) != filepath.Base(filepath.Dir(s)) {
 			t.Errorf("%s: frontmatter needs name (the directory) and description", s)
 		}
+	}
+}
+
+// The MCP server is a plugin of its own (depgraph-mcp), so it is chosen at
+// install time: installed next to depgraph or not at all. It is released with
+// the binary, runs the binary of its version through the same wrapper as the
+// depgraph plugin (a plugin may only reach files inside it, so the scripts
+// are copies, kept equal here), on the project Claude Code opened.
+func TestClaudeCodeMCPPlugin(t *testing.T) {
+	root := repoRoot(t)
+	var manifest struct {
+		Name, Version, Description, License string
+	}
+	readJSON(t, filepath.Join(root, "plugin-mcp", ".claude-plugin", "plugin.json"), &manifest)
+	if manifest.Name != "depgraph-mcp" || manifest.Version != Version || manifest.Description == "" || manifest.License != "Apache-2.0" {
+		t.Errorf("plugin-mcp plugin.json = %+v (version must be %s)", manifest, Version)
+	}
+	var servers struct {
+		MCPServers map[string]struct {
+			Command string
+			Args    []string
+		} `json:"mcpServers"`
+	}
+	readJSON(t, filepath.Join(root, "plugin-mcp", ".mcp.json"), &servers)
+	s, ok := servers.MCPServers["depgraph"]
+	want := []string{"${CLAUDE_PLUGIN_ROOT}/scripts/depgraph", "mcp", "--root", "${CLAUDE_PROJECT_DIR}"}
+	if len(servers.MCPServers) != 1 || !ok || s.Command != "sh" || strings.Join(s.Args, " ") != strings.Join(want, " ") {
+		t.Errorf(".mcp.json = %+v, want one server depgraph: sh %v", servers, want)
+	}
+	for _, f := range []string{"depgraph", "install-binary.sh"} {
+		a, err := os.ReadFile(filepath.Join(root, "plugin", "scripts", f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(filepath.Join(root, "plugin-mcp", "scripts", f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(a, b) {
+			t.Errorf("plugin-mcp/scripts/%s differs from plugin/scripts/%s: copy it", f, f)
+		}
+	}
+	var rp struct {
+		Packages map[string]struct {
+			ExtraFiles []json.RawMessage `json:"extra-files"`
+		}
+	}
+	readJSON(t, filepath.Join(root, "release-please", "config.json"), &rp)
+	found := false
+	for _, e := range rp.Packages["."].ExtraFiles {
+		found = found || bytes.Contains(e, []byte(`"plugin-mcp/.claude-plugin/plugin.json"`))
+	}
+	if !found {
+		t.Error("release-please does not bump plugin-mcp/.claude-plugin/plugin.json")
 	}
 }
 

@@ -42,6 +42,7 @@ Every command is a part of one pipeline:
 | `serve` / `mcp` | no | no | yes | browser UI / MCP App |
 | `hook` | no | session state only | yes | context for the agent |
 | `gate` | the changed files | yes | yes | exit code for the agent |
+| `impact` | the changed files | yes | yes (links the graph) | what a change reaches |
 | `parse` | the given files | no (no Neo4j at all) | no | JSON |
 
 The use case behind `scan`, `watch` and `gate` is `pkg/services/analysis`: `FullScan`,
@@ -169,10 +170,31 @@ compared: what was added, what was resolved.
 | hooks (`depgraph hook`) | bounded (3 s) and never scanning: evaluates the rules on the stored graph and prints a summary at session start, then only the difference since the last prompt of that session. The last findings of each session are kept in Neo4j (`HookSession`), never in the repository |
 | gate (`depgraph gate`) | applies the changed files to the graph itself (so it does not race `watch`), evaluates, and fails on the findings the session added since its baseline. A git worktree is its own project, built from the worktree's base commit under a lease |
 | browser UI (`watch`, `serve`) | an HTTP server with the UI embedded in the binary; `watch` pushes every evaluation over SSE |
-| MCP App (`depgraph mcp`) | the same UI as one self-contained HTML, read through MCP tools |
+| MCP App (`depgraph mcp`) | the same UI as one self-contained HTML, read through MCP tools; and tools the model asks the graph with (`change_impact`, `list_findings`) |
 | CI | `scan` / `check --fail-on <severity>` exit 1 |
 
 Details: [Coding agents](agents.md), [Browser UI and MCP App](ui.md), [Commands](commands.md).
+
+## Impact of a change
+
+`depgraph impact` and the MCP tool `change_impact` answer what a change reaches
+(`pkg/domain/impact`, the queries in `pkg/infrastructure/repository/rules/impact.go`):
+
+1. **Changes.** Root-relative files with their changed lines: given, or read from
+   `git diff -U0` (the new side of each hunk; a deletion marks the line before it) against HEAD or
+   the merge base with `--base`, plus untracked files whole.
+2. **Changed declarations.** The `Symbol`s whose `line..endLine` meets a changed line, named the
+   way the call graph names functions (`T.M` for a Go method).
+3. **Callers.** `(Function)-[:CALLS]->(Function)` into the changed files, kept where the callee is
+   a changed declaration (or a method of a changed class) and the caller is in another file.
+4. **Dependents and tests.** A breadth-first walk back over `(File)-[:USES_FILE]->(File)`, plus
+   the files of the same Go package (a Go package is compiled and tested as one, and the usage
+   names only what is exported of the own package). One query per hop, each file reached once at
+   its nearest depth, up to the depth asked. The test files (an entry point `test file`, or a name
+   `TestFileRegex` matches) are listed apart: they are the tests to run.
+
+It reads the linked graph, so the rules are evaluated first (the command applies the changed
+files, which evaluates; the MCP tool re-runs the rules). It decides nothing the rules report.
 
 ## Graph schema
 
@@ -358,8 +380,8 @@ rule is a Cypher query**. The reasons, in the order they matter:
    shape of the question, and the shortest-path search is the database's, not code to maintain.
 2. **The graph can be explored, not only reported.** The product is not just a list of
    findings: when a finding is surprising, you open Neo4j Browser and ask the graph why
-   ([Querying by hand](#querying-by-hand)). MCP tools that let an agent query the graph
-   directly are on the [roadmap](development.md#roadmap).
+   ([Querying by hand](#querying-by-hand)), and an agent asks it what a change reaches
+   ([Impact of a change](#impact-of-a-change)).
 3. **It is a server that several processes share.** While an agent works, `watch` writes the
    graph, the hook reads it on every prompt, the gate applies files and reads it when the
    agent stops, a background process builds the graph of a worktree, and `serve` / `mcp` show it. They
@@ -429,6 +451,7 @@ main.go                                  entry point (just calls cmd.Execute())
 pkg/domain/                              no I/O, no third-party imports
   graph/                                 language-agnostic graph model, Repository / Resolver interfaces
   rules/                                 the rules' registry, Config (layers, globs), Finding and diff, Repository interface
+  impact/                                what a change reaches: the walk over the uses, callers of changed declarations, Graph interface
   project/                               Project, key rules, move-or-conflict decision, Repository interface
   view/                                  what the UI reads (overview, package detail, stats)
 
@@ -441,13 +464,13 @@ pkg/infrastructure/
     deps/                                the dependencies the manifests declare (go.mod, package.json, pyproject.toml / requirements, Gemfile) and what else uses them
     lsp/                                 refinement with language servers (callHierarchy / references)
   repository/graph/                      Neo4j: writes, schema, UI views
-  repository/rules/                      Neo4j: linking and the rules (Cypher)
+  repository/rules/                      Neo4j: linking, the rules and the impact queries (Cypher)
   repository/project/                    Neo4j: Project nodes, leases
   repository/hooksession/                Neo4j: the hooks' session state
   neo4jprovider/                         how Neo4j is provided: Provider contract, selection, external
     container/                           Neo4j in a docker / podman / nerdctl container (lifecycle, labels, watchdog)
   config/                                .depgraph.yml (strict decoding, nested files of a monorepo, JSON Schema)
-  workspace/                             project identity of a root (.depgraph.yml, git origin / worktree)
+  workspace/                             project identity of a root (.depgraph.yml, git origin / worktree), changed lines from git
   watch/                                 fsnotify + debounce
   claudemd/                              the managed section of CLAUDE.md
   codexhooks/                            copies the Codex plugin hooks into a Codex hooks.json
@@ -455,11 +478,12 @@ pkg/infrastructure/
 pkg/interfaces/
   cmd/                                   CLI (cobra) and the composition root
   handler/ui/                            HTTP server + SSE + embedded UI
-  handler/mcpapp/                        MCP server: the UI as an MCP App
+  handler/mcpapp/                        MCP server: the UI as an MCP App, and the query tools
   handler/hook/                          hook and quality gate (summary, diff, findings a session added)
 
 web/                                     browser UI source (Vite + TypeScript, Cytoscape + elkjs), embedded into the binary
 plugin/                                  Claude Code and Codex plugin (hooks, skills)
+plugin-mcp/                              optional Claude Code plugin: the MCP server
 ```
 
 The analysis backend is pluggable through `graph.Resolver`: tree-sitter today, refined by LSP

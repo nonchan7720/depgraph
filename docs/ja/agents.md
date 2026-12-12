@@ -36,6 +36,21 @@ sha256 を照合してから `depgraph` を `${XDG_CACHE_HOME:-~/.cache}/depgrap
 動かしておいてください（`PATH` 上の `depgraph` が必要です。[インストール](install.md) を参照）。下記の claude-hook-gate の
 設定も同様です。
 
+### MCP サーバーのプラグイン（任意）
+
+[MCP サーバー](ui.md#mcp-app) は同じマーケットプレイスの 2 つ目のプラグイン `depgraph-mcp` なので、Claude Code で
+動かすかどうかをインストール時に選べます:
+
+```text
+/plugin install depgraph-mcp@depgraph
+```
+
+サーバー `depgraph` を 1 つ宣言し、`depgraph mcp --root <Claude Code が開いたプロジェクト>` を同じラッパー
+（`plugin-mcp/scripts/depgraph`。プラグインは自分の中のファイルしか参照できないため、上のラッパーのコピーです）から
+実行するので、同じキャッシュ済みのバイナリを使います。hook とスキルは含まないので、`depgraph` の代わりではなく一緒に
+インストールしてください。後から止めるにはプラグインをアンインストールするか、`/mcp` でプロジェクトごとにサーバーを
+無効にします。
+
 ## Codex プラグイン
 
 同じ `plugin/` ディレクトリは [Codex](https://developers.openai.com/codex) のプラグインでもあり、
@@ -86,6 +101,14 @@ curl -fsSL https://raw.githubusercontent.com/nonchan7720/depgraph/main/plugin/co
 
 - 下記の品質ゲートは、claude-hook-gate の Codex プラグインでも同じように動きます（`.agents/gate.yaml`、
   次に `.claude/gate.yaml` を読みます）。
+
+## 変更の影響範囲
+
+エージェントは関数を変える前に、誰がそれに頼っているかを知る必要があり、変えた後には、どのテストを実行すべきかを
+知る必要があります。`depgraph impact` はグラフからその両方に答えます（[変更の影響範囲](commands.md#変更の影響範囲)）。
+変更された宣言を呼ぶ別ファイルの関数、変更ファイルに依存するファイル、そこに届くテストファイルです。
+`/depgraph:fix` はコードを動かす前にこれを実行します。MCP サーバー（`depgraph mcp`、[MCP App](ui.md#mcp-app)）を
+使うエージェントは、同じことを `change_impact` ツールで、ルールやパスで絞った Findings を `list_findings` で聞けます。
 
 ## Claude Code hooks
 

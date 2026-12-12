@@ -37,6 +37,21 @@ When none works, the hooks do nothing and print one line on stderr with the reas
 `depgraph watch --root <repo>` running in a terminal. It needs `depgraph` on `PATH` (see
 [Install](install.md)), and so do the claude-hook-gate entries below.
 
+### MCP server plugin (optional)
+
+The [MCP server](ui.md#mcp-app) is a second plugin of the same marketplace, `depgraph-mcp`, so
+whether Claude Code runs it is chosen at install time:
+
+```text
+/plugin install depgraph-mcp@depgraph
+```
+
+It declares one server, `depgraph`, that runs `depgraph mcp --root <the project Claude Code
+opened>` through the same wrapper (`plugin-mcp/scripts/depgraph`, a copy of the one above: a
+plugin may only reach files inside it), so it uses the same cached binary. It adds no hooks and
+no skills: install it next to `depgraph`, not instead of it. To stop it later, uninstall the
+plugin, or turn the server off for one project in `/mcp`.
+
 ## Codex plugin
 
 The same `plugin/` directory is a [Codex](https://developers.openai.com/codex) plugin with the
@@ -87,6 +102,15 @@ version directory) and trust the hooks again.
 
 - The quality gate below works the same under Codex with claude-hook-gate's Codex plugin, which
   reads `.agents/gate.yaml` first, then `.claude/gate.yaml`.
+
+## Impact of a change
+
+Before an agent changes a function, it needs to know who relies on it; after, which tests to run.
+`depgraph impact` answers both from the graph ([Impact of a change](commands.md#impact-of-a-change)):
+the functions of other files that call the changed declarations, the files that depend on the
+changed files and the test files that reach them. `/depgraph:fix` runs it before it moves code. An
+agent with the MCP server (`depgraph mcp`, [MCP App](ui.md#mcp-app)) asks the same with the
+`change_impact` tool, and the findings of a rule or a path with `list_findings`.
 
 ## Claude Code hooks
 

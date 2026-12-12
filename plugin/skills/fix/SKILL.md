@@ -22,6 +22,13 @@ directory two levels above this `SKILL.md` (`<plugin root>/skills/fix/SKILL.md`)
 Fix what you added first. Pre-existing debt is the user's call: mention it, do not start a
 refactor nobody asked for.
 
+Most fixes move or merge code. Before you do, run `depgraph impact <file>:<from>-<to>` on the
+lines you are about to change (the same wrapper): it lists the functions of other files that call
+them, the files that depend on them and the test files that reach them. Update every caller it
+lists, and afterwards run `depgraph impact` without arguments (your uncommitted changes) and run the
+tests it lists. A caller it cannot resolve (through an interface, a callback) is not listed, so
+the project's own build still has the last word.
+
 ## Per rule
 
 - **import-cycle** (error): packages that import each other. Find the import that points the

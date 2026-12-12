@@ -30,7 +30,7 @@ Pull Request を開く前に `mise run ci` が通っている必要がありま�
 - [x] `.depgraph.yml` でのルール設定（レイヤー・禁止 import・severity・ignore）
 - [x] モノレポ: コンポーネントごとのレイヤー（`components:`、ディレクトリごとの `.depgraph.yml`）
 - [x] ブラウザ UI を MCP App として表示する MCP サーバー（`depgraph mcp`）
-- [ ] グラフを直接問い合わせる MCP ツール（依存元・未使用コード・重複）を Claude Code / Cursor から
+- [x] グラフを直接問い合わせる MCP ツールを Claude Code / Cursor から: 変更が及ぶ範囲（`change_impact`: 呼び出し元、依存するファイル、実行すべきテスト。`depgraph impact` も）と、ルール・パスで絞った Findings（`list_findings`）
 - [x] depgraph 自身がコンテナ（docker / podman / nerdctl）で Neo4j を用意（エフェメラル / 永続）
 - [ ] `local` Neo4j プロバイダー: インストール済みの Neo4j（`NEO4J_HOME` か `PATH` の `neo4j`）を子プロセスで起動。データは実行ごとのディレクトリ、ループバックのみ
 

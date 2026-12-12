@@ -11,11 +11,13 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/nonchan7720/depgraph/pkg/domain/impact"
 	"github.com/nonchan7720/depgraph/pkg/domain/rules"
 	"github.com/nonchan7720/depgraph/pkg/domain/view"
 	"github.com/nonchan7720/depgraph/pkg/interfaces/handler/ui"
@@ -33,6 +35,10 @@ const (
 	GraphTool = "graph_view"
 	// PackageTool answers the view's package detail requests (app only).
 	PackageTool = "package_detail"
+	// ImpactTool reports what a change reaches (model).
+	ImpactTool = "change_impact"
+	// FindingsTool lists the current findings, filtered (model).
+	FindingsTool = "list_findings"
 
 	// summaryFindings is how many finding messages the show tool lists for the model.
 	summaryFindings = 20
@@ -45,6 +51,12 @@ type Source interface {
 	Package(ctx context.Context, key string) (*view.PackageDetail, error)
 	// Refresh re-runs the rules over what is in the store.
 	Refresh(ctx context.Context) error
+	// Impact answers what the changes of q reach in the graph as the last
+	// Refresh linked it.
+	Impact(ctx context.Context, q impact.Query) (*impact.Report, error)
+	// Changes are what git shows changed in the root against base ("": the
+	// working tree against HEAD).
+	Changes(ctx context.Context, base string) ([]impact.Change, error)
 }
 
 // New returns the MCP server over src, serving the embedded app.
@@ -137,7 +149,115 @@ func newServer(src Source, version string, web fs.FS) *mcp.Server {
 			Text: fmt.Sprintf("%s: %d files, imports %d, imported by %d", d.Key, len(d.Files), len(d.Imports), len(d.ImportedBy)),
 		}}}, d, nil
 	})
+	addQueryTools(s, src)
 	return s
+}
+
+// addQueryTools adds the tools the model asks the graph with: they answer
+// in text (and the same as structured content) and open no view.
+func addQueryTools(s *mcp.Server, src Source) {
+	text := func(t string) *mcp.CallToolResult {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: t}}}
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:  ImpactTool,
+		Title: "Change impact",
+		Description: "What a change reaches in the project's dependency graph: the declarations the changed lines touch, " +
+			"the functions of other files that call them, and the files and test files that depend on the changed files " +
+			"(up to depth hops; the tests are the ones to run). Without files, the change is what git shows: " +
+			"the working tree against HEAD, or with base the changes since HEAD forked from that branch. " +
+			"Call it before changing a function to see who relies on it, and after editing to know which tests to run. " +
+			"It reads the graph `depgraph watch` keeps up to date.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in impactInput) (*mcp.CallToolResult, any, error) {
+		var changes []impact.Change
+		for _, f := range in.Files {
+			c, err := impact.ParseChange(f)
+			if err != nil {
+				return nil, nil, err
+			}
+			changes = append(changes, c)
+		}
+		if len(changes) == 0 {
+			var err error
+			if changes, err = src.Changes(ctx, in.Base); err != nil {
+				return nil, nil, err
+			}
+			if len(changes) == 0 {
+				return text("no changes"), nil, nil
+			}
+		}
+		if err := src.Refresh(ctx); err != nil { // links the graph
+			return nil, nil, err
+		}
+		r, err := src.Impact(ctx, impact.Query{Changes: impact.Merge(changes), Depth: in.Depth, Limit: in.Limit})
+		if err != nil {
+			return nil, nil, err
+		}
+		return text(r.Text()), r, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:  FindingsTool,
+		Title: "List findings",
+		Description: "Re-run the depgraph rules and list their findings: code nothing uses (unused-export, unreachable-file, " +
+			"unreachable-package, unused-dependency), duplicated code (duplicate-code, duplicate-symbol), cycles, layer " +
+			"violations and structure that rots. Filter by rules and by a path the finding names (a file or a directory prefix).",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in findingsInput) (*mcp.CallToolResult, any, error) {
+		if err := src.Refresh(ctx); err != nil {
+			return nil, nil, err
+		}
+		g, err := src.Graph(ctx, ui.ViewOptions{})
+		if err != nil {
+			return nil, nil, err
+		}
+		fs := filterFindings(g.Findings, in.Rules, in.Path)
+		limit := in.Limit
+		if limit <= 0 {
+			limit = impact.DefaultLimit
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "%d findings", len(fs))
+		for i, f := range fs {
+			if i == limit {
+				fmt.Fprintf(&b, "\n… %d more", len(fs)-i)
+				break
+			}
+			fmt.Fprintf(&b, "\n- [%s] %s: %s", f.Severity, f.Rule, f.Message)
+		}
+		shown := fs[:min(len(fs), limit)]
+		return text(b.String()), map[string]any{"total": len(fs), "findings": shown}, nil
+	})
+}
+
+type impactInput struct {
+	Files []string `json:"files,omitempty" jsonschema:"changed files, relative to the repository root, each optionally with a line or a range (a.go:12, a.go:12-30); empty: what git shows changed"`
+	Base  string   `json:"base,omitempty" jsonschema:"without files: compare with where HEAD forked from this branch or commit (default: the working tree against HEAD)"`
+	Depth int      `json:"depth,omitempty" jsonschema:"list the files and tests that reach the changed files in up to this many hops (default 2)"`
+	Limit int      `json:"limit,omitempty" jsonschema:"entries per list (default 50; the totals are always given)"`
+}
+
+type findingsInput struct {
+	Rules []string `json:"rules,omitempty" jsonschema:"only these rules (e.g. unused-export, duplicate-code); empty: all"`
+	Path  string   `json:"path,omitempty" jsonschema:"only the findings whose message names this path (a file, or a directory prefix ending in /)"`
+	Limit int      `json:"limit,omitempty" jsonschema:"findings listed (default 50; the total is always given)"`
+}
+
+// filterFindings keeps the findings of rules (all when empty) whose message
+// names path (all when empty).
+func filterFindings(fs []rules.Finding, rs []string, path string) []rules.Finding {
+	out := []rules.Finding{}
+	for _, f := range fs {
+		if len(rs) > 0 && !slices.Contains(rs, f.Rule) {
+			continue
+		}
+		if path != "" && !strings.Contains(f.Message, path) {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
 }
 
 // graphInput mirrors the query of GET /api/graph.

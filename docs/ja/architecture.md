@@ -43,6 +43,7 @@ Neo4j なのかを書いています。
 | `serve` / `mcp` | しない | しない | する | ブラウザ UI / MCP App |
 | `hook` | しない | セッション状態のみ | する | エージェントへの追加コンテキスト |
 | `gate` | 変更されたファイル | する | する | エージェントに返す終了コード |
+| `impact` | 変更されたファイル | する | する（グラフをリンクするため） | 変更が及ぶ範囲 |
 | `parse` | 指定したファイル | しない（Neo4j を使わない） | しない | JSON |
 
 `scan`・`watch`・`gate` の中身はユースケース `pkg/services/analysis`（`FullScan`・`HandleChanges`・`Evaluate`）です。
@@ -164,10 +165,30 @@ import の解決が依存するファイル（`go.mod`・`tsconfig.json`・`pack
 | hook（`depgraph hook`） | スキャンはせず、時間制限付き（3 秒）。保存済みのグラフに対してルールを評価し、セッション開始時は要約を、以後はそのセッションの前回プロンプトからの差分だけを出力します。セッションごとの前回の検出結果は Neo4j（`HookSession`）に置き、リポジトリには書きません |
 | gate（`depgraph gate`） | 変更されたファイルを自分でグラフに反映し（`watch` のデバウンスと競合しないため）、評価して、セッションが基準（baseline）から増やした検出結果があれば失敗します。git worktree は別プロジェクトとして扱い、worktree の基点コミットからリース付きでグラフを作ります |
 | ブラウザ UI（`watch`・`serve`） | UI をバイナリに埋め込んだ HTTP サーバー。`watch` は評価のたびに SSE で送ります |
-| MCP App（`depgraph mcp`） | 同じ UI を 1 ファイルの HTML にしたもの。MCP のツール経由でグラフを読みます |
+| MCP App（`depgraph mcp`） | 同じ UI を 1 ファイルの HTML にしたもの。MCP のツール経由でグラフを読みます。モデルがグラフを問い合わせるツール（`change_impact`・`list_findings`）もあります |
 | CI | `scan` / `check --fail-on <severity>` が exit 1 を返します |
 
 詳細: [コーディングエージェント連携](agents.md)、[ブラウザ UI と MCP App](ui.md)、[コマンド](commands.md)。
+
+## 変更の影響範囲
+
+`depgraph impact` と MCP ツール `change_impact` は、変更が及ぶ範囲を答えます（`pkg/domain/impact`、
+クエリは `pkg/infrastructure/repository/rules/impact.go`）:
+
+1. **変更。** root 基準のファイルと変更行。指定されたもの、または HEAD（`--base` ならマージベース）に対する
+   `git diff -U0` から読みます（各 hunk の新しい側。削除はその直前の行）。未追跡のファイルはファイル全体です。
+2. **変更された宣言。** `line..endLine` が変更行にかかる `Symbol`。コールグラフと同じ名前で呼びます
+   （Go のメソッドは `T.M`）。
+3. **呼び出し元。** 変更ファイルへの `(Function)-[:CALLS]->(Function)` のうち、呼ばれる側が変更された宣言
+   （または変更されたクラスのメソッド）で、呼ぶ側が別ファイルのもの。
+4. **依存するファイルとテスト。** `(File)-[:USES_FILE]->(File)` を逆向きにたどる幅優先探索。Go は同じパッケージの
+   ファイルも加えます（Go のパッケージはまとめてコンパイル・テストされ、自パッケージの利用はエクスポート名しか
+   記録しないため）。1 ホップ 1 クエリで、指定の深さまで、各ファイルは最も近い深さで 1 度だけ到達します。
+   テストファイル（エントリーポイント `test file`、または `TestFileRegex` に一致する名前）は別に出します。
+   実行すべきテストだからです。
+
+リンク済みグラフを読むので、先にルールを評価します（コマンドは変更ファイルを反映し、そこで評価されます。
+MCP ツールはルールを再評価します）。ルールが報告する内容には何も影響しません。
 
 ## グラフスキーマ
 
@@ -346,8 +367,8 @@ ORDER BY head.file, head.name LIMIT 50
    データベースの機能であって、自分で保守するコードではありません。
 2. **グラフを「報告する」だけでなく「調べられる」から。** depgraph が提供するのは検出結果の一覧だけでは
    ありません。検出結果に納得がいかないとき、Neo4j Browser を開いてグラフに直接「なぜ」を聞けます
-   （[手でクエリを書く](#手でクエリを書く)）。エージェントがグラフを直接問い合わせる MCP ツールは
-   [ロードマップ](development.md#roadmap)にあります。
+   （[手でクエリを書く](#手でクエリを書く)）。エージェントも、変更が及ぶ範囲をグラフに聞けます
+   （[変更の影響範囲](#変更の影響範囲)）。
 3. **複数のプロセスが共有するサーバーだから。** エージェントが作業している間、`watch` がグラフを書き、hook が
    プロンプトごとに読み、gate がエージェントの終了時にファイルを反映して読み、バックグラウンドのプロセスが worktree の
    グラフを作り、`serve` / `mcp` が表示します。これらは別々のプロセスで、別のディレクトリから起動されることも
@@ -415,6 +436,7 @@ main.go                                  エントリポイント（cmd.Execute(
 pkg/domain/                              I/O なし、サードパーティの import なし
   graph/                                 言語非依存のグラフモデル、Repository / Resolver interface
   rules/                                 ルールの登録、Config（レイヤー・glob）、Finding と差分、Repository interface
+  impact/                                変更が及ぶ範囲: 利用関係をたどる探索、変更された宣言の呼び出し元、Graph interface
   project/                               Project、key の決定、移動 / 衝突の判定、Repository interface
   view/                                  UI が読むもの（全体図、パッケージ詳細、統計）
 
@@ -427,13 +449,13 @@ pkg/infrastructure/
     deps/                                マニフェスト（go.mod、package.json、pyproject.toml / requirements、Gemfile）が宣言する依存パッケージと、import 以外の使われ方
     lsp/                                 言語サーバー（callHierarchy / references）による精密化
   repository/graph/                      Neo4j: 書き込み、スキーマ、UI のビュー
-  repository/rules/                      Neo4j: リンクとルール（Cypher）
+  repository/rules/                      Neo4j: リンク、ルール、影響範囲のクエリ（Cypher）
   repository/project/                    Neo4j: Project ノード、リース
   repository/hooksession/                Neo4j: hook のセッション状態
   neo4jprovider/                         Neo4j の用意の仕方: Provider の契約、選択、external
     container/                           docker / podman / nerdctl のコンテナの Neo4j（ライフサイクル、ラベル、watchdog）
   config/                                .depgraph.yml（厳格なデコード、モノレポのサブディレクトリの設定、JSON Schema）
-  workspace/                             root のプロジェクト識別（.depgraph.yml、git の origin・worktree）
+  workspace/                             root のプロジェクト識別（.depgraph.yml、git の origin・worktree）、git から変更行を読む
   watch/                                 fsnotify + デバウンス
   claudemd/                              CLAUDE.md の管理区間
   codexhooks/                            Codex プラグインの hook を Codex の hooks.json に写す
@@ -441,11 +463,12 @@ pkg/infrastructure/
 pkg/interfaces/
   cmd/                                   CLI（cobra）と composition root
   handler/ui/                            HTTP サーバー + SSE + 埋め込み UI
-  handler/mcpapp/                        MCP サーバー: UI を MCP App として提供
+  handler/mcpapp/                        MCP サーバー: UI を MCP App として提供、問い合わせツール
   handler/hook/                          hook と品質ゲート（要約、差分、セッションで増えた検出結果）
 
 web/                                     ブラウザ UI のソース（Vite + TypeScript、Cytoscape + elkjs）。バイナリに埋め込む
 plugin/                                  Claude Code と Codex のプラグイン（hook、スキル）
+plugin-mcp/                              任意の Claude Code プラグイン: MCP サーバー
 ```
 
 解析バックエンドは `graph.Resolver` で差し替えられます。現在は tree-sitter で、`watch` 中は LSP が精密化します。

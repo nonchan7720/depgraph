@@ -9,6 +9,11 @@
       "name": "depgraph",
       "source": "./plugin",
       "description": "Claude Code hooks that add depgraph's findings to the context, and skills to set depgraph up in a project and to fix what it reports"
+    },
+    {
+      "name": "depgraph-mcp",
+      "source": "./plugin-mcp",
+      "description": "Optional: depgraph's MCP server (change_impact, list_findings, the graph UI as an MCP App). Install it next to depgraph to let Claude ask the dependency graph what a change reaches"
     }
   ]
 }

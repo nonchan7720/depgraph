@@ -459,3 +459,34 @@ func TestUnusedNegatedBuildDir(t *testing.T) {
 		t.Errorf("with !src/build WidgetContainer must not be reported, got %v", ids(after))
 	}
 }
+
+// A module bound by `from pkg import mod as alias` inside a function and
+// handed to getattr with a computed name may have any of its names used
+// (django's translation proxy loads trans_real or trans_null this way).
+func TestUnusedPythonModuleAliasGetattr(t *testing.T) {
+	root := writeRepo(t, map[string]string{
+		"pyproject.toml":  "[project]\nname = \"app\"\n",
+		"app/__init__.py": "",
+		"app/tr/__init__.py": `class Trans:
+    def __getattr__(self, real_name):
+        from app.conf import settings
+        if settings.on:
+            from app.tr import real as trans
+        else:
+            from app.tr import null as trans
+        setattr(self, real_name, getattr(trans, real_name))
+        return getattr(trans, real_name)
+
+_trans = Trans()
+
+def gettext(m):
+    return _trans.gettext(m)
+`,
+		"app/tr/real.py": "def activate(x): pass\ndef gettext(m): pass\n",
+		"app/tr/null.py": "def activate(x): pass\ndef gettext(m): pass\n",
+		"app/conf.py":    "settings = object()\n",
+		"app/main.py":    "from app.tr import gettext\n\ngettext('x')\n",
+	})
+	got := evalUnused(t, (parseRepo(t, root)), rules.DefaultConfig())
+	wantFindings(t, got)
+}

@@ -1,6 +1,6 @@
 services:
   neo4j:
-    image: neo4j:5.26.33@sha256:51d0314ef86074f519003da8dd4daaa9fff72b8479672b742d7cab7f3064e3ed
+    image: neo4j:5.26.34@sha256:0bf0ec1c55ca60ea3841fe33615921909b3dd355cd77c1f37ef121fb7192cc88
     container_name: depgraph-neo4j
     ports:
       - "7474:7474" # browser UI

@@ -14,7 +14,7 @@ tar xzf depgraph_linux_amd64.tar.gz && install depgraph ~/.local/bin/
 depgraph --version
 ```
 
-Releases named `v<version>-dev.<commit>` are prereleases built from every push to `main`.
+Releases named `v<version>-dev.g<commit>` are prereleases built from every push to `main`.
 
 **From source.** Clone the repository and build with the toolchain pinned in `mise.toml`
 (Go, node and pnpm; the browser UI in `web/` is built and embedded into the binary):

@@ -49,7 +49,7 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
    GoReleaser builds the six archives and `checksums.txt` and attaches them.
 
 Other pushes to `main` (and to `release/vN` maintenance branches) publish a prerelease
-`v<current version>-dev.<short sha>`. To try the release build locally (writes `dist/`,
+`v<current version>-dev.g<short sha>`. To try the release build locally (writes `dist/`,
 publishes nothing): `mise run release:snapshot`. `mise run ci` runs `goreleaser check`.
 
 The workflow needs a GitHub App installed on the repository with Contents, Pull requests and

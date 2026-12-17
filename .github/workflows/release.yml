@@ -2,7 +2,7 @@ name: release
 
 # release-please keeps a release PR open from Conventional Commits; merging it
 # tags vX.Y.Z and creates the GitHub release, and goreleaser then attaches the
-# binaries. Every other push builds a prerelease v<manifest>-dev.<short sha>.
+# binaries. Every other push builds a prerelease v<manifest>-dev.g<short sha>.
 on:
   push:
     branches: [main, "release/v[0-9]*"]
@@ -64,7 +64,8 @@ jobs:
         run: |
           BASE=$(jq -r '."."' release-please/manifest.json)
           SHORT_SHA=$(git rev-parse --short=7 HEAD)
-          git tag "v${BASE}-dev.${SHORT_SHA}"
+          # "g" before the hash: semver forbids a numeric identifier with a leading zero (0412345)
+          git tag "v${BASE}-dev.g${SHORT_SHA}"
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:

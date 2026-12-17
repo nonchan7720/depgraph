@@ -544,14 +544,23 @@ func (r *Repository) Evaluate(ctx context.Context, cfg rules.Config) ([]rules.Fi
 			MATCH (p:Package {project: $project})-[:CONTAINS]->(f:File)-[:DECLARES]->(s:Symbol)
 			WHERE s.exported AND s.kind IN ['function', 'class', 'struct'] AND f.language <> 'ruby'
 			  AND NOT `+isTest+`
+			  AND NOT coalesce(s.ownType, false)
 			  AND NOT any(rx IN $names WHERE s.name =~ rx)
 			  AND NOT any(rx IN $ignore WHERE p.key =~ rx)
 			WITH s.name AS name, s.kind AS kind,
+			     CASE WHEN f.language = 'go' THEN coalesce(s.signature, '') ELSE '' END AS shape,
 			     collect(DISTINCT f.path) AS files,
 			     collect(DISTINCT CASE WHEN f.language = 'go' THEN p.key ELSE f.path END) AS places
 			WHERE size(places) > 1
-			RETURN name, kind, files ORDER BY size(places) DESC, name LIMIT 50
+			RETURN name, kind, shape, files ORDER BY size(places) DESC, name, shape LIMIT 50
 		`, ignore, map[string]any{"names": names, "test": rules.TestFileRegex})
+		// Go code names an exported identifier with its package's name
+		// (redisstore.Store, keystore.Store): the same name in two Go
+		// packages is the idiom, not a re-implementation, unless the two have
+		// the same shape (Symbol.Signature: the same parameter and result
+		// types, the same fields). A Go function whose signature names a type
+		// of its own package (a constructor, a functional option such as
+		// WithClock(...) Option) is that type's API and never a duplicate.
 		// Test code declares no API: a test function, or a helper of the
 		// tests, named like one in another package's tests re-implements
 		// nothing (duplicate-code still finds copied test logic).
@@ -570,7 +579,7 @@ func (r *Repository) Evaluate(ctx context.Context, cfg rules.Config) ([]rules.Fi
 			row["files"] = files
 			out = append(out, rules.Finding{
 				Rule: rules.RuleDuplicateSymbol, Severity: sev(rules.RuleDuplicateSymbol),
-				ID:      fmt.Sprintf("%s:%s", row["kind"], row["name"]),
+				ID:      duplicateSymbolID(row),
 				Message: fmt.Sprintf("%s %q declared in %d files: %s", row["kind"], row["name"], len(files), strings.Join(files, ", ")),
 				Data:    row,
 			})
@@ -654,4 +663,14 @@ func toStrings(v any) []string {
 		out = append(out, fmt.Sprint(x))
 	}
 	return out
+}
+
+// duplicateSymbolID is a duplicate-symbol finding's identity: kind:name, and
+// a Go symbol's shape, as one name can be duplicated in several shapes.
+func duplicateSymbolID(row map[string]any) string {
+	id := fmt.Sprintf("%s:%s", row["kind"], row["name"])
+	if shape, _ := row["shape"].(string); shape != "" {
+		id += "[" + shape + "]"
+	}
+	return id
 }

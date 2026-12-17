@@ -95,7 +95,9 @@ The same logic in several places, whatever the names: identical, or a copy chang
 
 Default severity: `warn`
 
-An exported function/class with the same name exists in several files (the files of one Go package count once: they can only share a name through build constraints; Ruby is left out, reopening a class is how Ruby extends it; test code is left out, it declares no API: a test named like another package's test re-implements nothing, and `duplicate-code` still finds copied test logic)
+An exported function/class with the same name exists in several files (the files of one Go package count once: they can only share a name through build constraints; Ruby is left out, reopening a class is how Ruby extends it; test code is left out, it declares no API: a test named like another package's test re-implements nothing, and `duplicate-code` still finds copied test logic).
+
+In Go a name is always written with its package's (`redisstore.Store`, `keystore.Store`), so two packages naming their own type `Store` or `Options` follow the idiom. Go symbols with the same name count as duplicates only when they also have the same shape: functions with the same parameter and result types, structs with the same field names. A Go function whose signature names a type of its own package, such as a constructor or a functional option (`WithClock(...) Option`), is that type's API and is never reported.
 
 ## Unused code rules
 

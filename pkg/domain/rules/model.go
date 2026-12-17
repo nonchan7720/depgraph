@@ -66,7 +66,7 @@ var builtin = []Rule{
 	{Name: RuleImportCycle, Severity: SeverityError, Description: "import cycle between packages"},
 	{Name: RuleLayerViolation, Severity: SeverityError, Description: "a package imports a layer it must not import"},
 	{Name: RuleGodPackage, Severity: SeverityWarn, Description: "a hub: imported by many packages and importing many", Options: []string{"fanIn", "fanOut"}},
-	{Name: RuleDuplicateSymbol, Severity: SeverityWarn, Description: "an exported function / class declared in several files (test code aside)", Options: []string{"ignore"}},
+	{Name: RuleDuplicateSymbol, Severity: SeverityWarn, Description: "an exported function / class declared in several files (test code aside; Go symbols also of the same signature or fields)", Options: []string{"ignore"}},
 	{Name: RuleDuplicateCode, Severity: SeverityWarn, Description: "the same logic in several places, whatever the names", Options: []string{"minTokens", "similarity"}},
 }
 

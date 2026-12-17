@@ -229,7 +229,7 @@
         },
         "duplicate-symbol": {
           "additionalProperties": false,
-          "description": "an exported function / class declared in several files (test code aside)",
+          "description": "an exported function / class declared in several files (test code aside; Go symbols also of the same signature or fields)",
           "properties": {
             "enabled": {
               "default": true,

@@ -294,7 +294,9 @@ func (x *extractor) goDecl(n *gts.Node) {
 		})
 	case "function_declaration":
 		name := x.fieldText(n, "name")
-		x.addSym(n, "function", name, goExported(name))
+		if s := x.addSym(n, "function", name, goExported(name)); s != nil {
+			x.goFuncSignature(n, s)
+		}
 	case "method_declaration":
 		name := x.fieldText(n, "name")
 		if s := x.addSym(n, "method", name, goExported(name)); s != nil {
@@ -308,11 +310,13 @@ func (x *extractor) goDecl(n *gts.Node) {
 			case "type_spec":
 				kind := "type"
 				var methods []string
+				var structType *gts.Node
 				embeds := false
 				if t := x.field(ts, "type"); t != nil {
 					switch x.typ(t) {
 					case "struct_type":
 						kind = "struct"
+						structType = t
 					case "interface_type":
 						kind = "interface"
 						methods, embeds = x.goInterfaceMethods(t)
@@ -321,6 +325,9 @@ func (x *extractor) goDecl(n *gts.Node) {
 				name := x.fieldText(ts, "name")
 				if s := x.addSym(ts, kind, name, goExported(name)); s != nil {
 					s.Methods, s.Embeds = methods, embeds
+					if structType != nil {
+						x.goStructSignature(structType, s)
+					}
 				}
 			case "type_alias":
 				name := x.fieldText(ts, "name")

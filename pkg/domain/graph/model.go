@@ -57,6 +57,15 @@ type Symbol struct {
 	// Embeds: a Go interface that embeds others: Methods is not its whole
 	// method set.
 	Embeds bool `json:"embeds,omitempty"`
+	// Signature is a Go function's or struct's shape, for duplicate-symbol:
+	// a function's parameter and result types without their names
+	// ("(string)(bool,bool)"), a struct's field names, sorted
+	// ("a,b,now"). Empty for other kinds and languages.
+	Signature string `json:"-"`
+	// OwnType: a Go function whose signature names a type its own package
+	// declares (a constructor, a functional option): it is that type's API,
+	// which another package names the same for its own type.
+	OwnType bool `json:"-"`
 	// Abstract: a class that is an abstraction (a TypeScript abstract class,
 	// a Python Protocol / ABC or a class with an @abstractmethod).
 	Abstract bool `json:"abstract,omitempty"`

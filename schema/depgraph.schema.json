@@ -229,7 +229,7 @@
         },
         "duplicate-symbol": {
           "additionalProperties": false,
-          "description": "an exported function / class declared in several files",
+          "description": "an exported function / class declared in several files (test code aside)",
           "properties": {
             "enabled": {
               "default": true,

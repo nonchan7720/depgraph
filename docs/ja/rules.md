@@ -95,7 +95,7 @@ Import してはいけないレイヤーを import している（`handler → r
 
 デフォルトの severity: `warn`
 
-同名の exported function/class が複数ファイルに存在（1 つの Go パッケージのファイルは 1 か所と数える。同名が両立するのは build constraint で分けたときだけのため。Ruby は対象外: クラスの再オープンは Ruby の拡張方法そのもの）
+同名の exported function/class が複数ファイルに存在（1 つの Go パッケージのファイルは 1 か所と数える。同名が両立するのは build constraint で分けたときだけのため。Ruby は対象外: クラスの再オープンは Ruby の拡張方法そのもの。テストコードも対象外: API を宣言しないため、別パッケージのテストと同名でも再実装ではない。コピーされたテストのロジックは `duplicate-code` が見つける）
 
 ## 未使用コードのルール
 

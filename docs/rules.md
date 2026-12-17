@@ -95,7 +95,7 @@ The same logic in several places, whatever the names: identical, or a copy chang
 
 Default severity: `warn`
 
-An exported function/class with the same name exists in several files (the files of one Go package count once: they can only share a name through build constraints; Ruby is left out, reopening a class is how Ruby extends it)
+An exported function/class with the same name exists in several files (the files of one Go package count once: they can only share a name through build constraints; Ruby is left out, reopening a class is how Ruby extends it; test code is left out, it declares no API: a test named like another package's test re-implements nothing, and `duplicate-code` still finds copied test logic)
 
 ## Unused code rules
 

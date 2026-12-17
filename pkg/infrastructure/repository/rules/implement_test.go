@@ -413,6 +413,44 @@ func TestDuplicateSymbolBuildVariants(t *testing.T) {
 	}
 }
 
+// Test code declares no API: a test function (or a helper of the tests) named like one in another
+// package's tests is not a re-implementation, so duplicate-symbol leaves test files out
+// (duplicate-code still finds copied test logic).
+func TestDuplicateSymbolSkipsTestCode(t *testing.T) {
+	ctx, st := connect(t)
+	key := fmt.Sprintf("zz_test_%d_duptest", time.Now().UnixNano())
+	r := graphrepo.ForProject(st, key)
+	t.Cleanup(func() { _ = r.Clear(context.Background()) })
+	for _, f := range []struct{ path, pkg string }{
+		{"a/a_test.go", "a"}, {"b/b_test.go", "b"},
+		{"tests/test_a.py", "tests"}, {"other/tests/test_b.py", "other/tests"},
+		{"c/c.go", "c"}, {"d/d.go", "d"},
+	} {
+		lang := graph.Go
+		if strings.HasSuffix(f.path, ".py") {
+			lang = graph.Python
+		}
+		fg := &graph.FileGraph{Path: f.path, Package: f.pkg, Language: lang,
+			Symbols: []graph.Symbol{{Name: "TestCloseKeepsItsDeadline", Kind: "function", Exported: true}}}
+		if err := r.UpsertFile(ctx, fg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fs, err := New(st, key).Evaluate(ctx, rules.DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dups []string
+	for _, f := range fs {
+		if f.Rule == rules.RuleDuplicateSymbol {
+			dups = append(dups, f.Message)
+		}
+	}
+	if len(dups) != 1 || dups[0] != `function "TestCloseKeepsItsDeadline" declared in 2 files: c/c.go, d/d.go` {
+		t.Errorf("duplicates = %q", dups)
+	}
+}
+
 // duplicate-symbol's ignore takes name patterns: an exact name, a prefix
 // (Test*) or any glob with * and ? (* also in the middle, several times);
 // regex metacharacters stay literal.

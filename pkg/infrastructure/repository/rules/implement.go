@@ -543,6 +543,7 @@ func (r *Repository) Evaluate(ctx context.Context, cfg rules.Config) ([]rules.Fi
 		rows, err := r.query(ctx, `
 			MATCH (p:Package {project: $project})-[:CONTAINS]->(f:File)-[:DECLARES]->(s:Symbol)
 			WHERE s.exported AND s.kind IN ['function', 'class', 'struct'] AND f.language <> 'ruby'
+			  AND NOT `+isTest+`
 			  AND NOT any(rx IN $names WHERE s.name =~ rx)
 			  AND NOT any(rx IN $ignore WHERE p.key =~ rx)
 			WITH s.name AS name, s.kind AS kind,
@@ -550,7 +551,10 @@ func (r *Repository) Evaluate(ctx context.Context, cfg rules.Config) ([]rules.Fi
 			     collect(DISTINCT CASE WHEN f.language = 'go' THEN p.key ELSE f.path END) AS places
 			WHERE size(places) > 1
 			RETURN name, kind, files ORDER BY size(places) DESC, name LIMIT 50
-		`, ignore, map[string]any{"names": names})
+		`, ignore, map[string]any{"names": names, "test": rules.TestFileRegex})
+		// Test code declares no API: a test function, or a helper of the
+		// tests, named like one in another package's tests re-implements
+		// nothing (duplicate-code still finds copied test logic).
 		// A Go name declared in several files of ONE package compiles only
 		// because build constraints separate the files (x_unix.go /
 		// x_windows.go): one declaration per build, so a Go package counts

@@ -451,6 +451,61 @@ func TestDuplicateSymbolSkipsTestCode(t *testing.T) {
 	}
 }
 
+// In Go a name is always used with its package's (redisstore.Store), so the same name in two
+// packages is a duplicate only when the two have the same shape: functions with the same parameter
+// and result types, structs with the same fields. A function whose signature names its own
+// package's type (a constructor, a functional option) is that type's API: never a duplicate.
+func TestDuplicateSymbolGoSignatures(t *testing.T) {
+	ctx, st := connect(t)
+	key := fmt.Sprintf("zz_test_%d_dupsig", time.Now().UnixNano())
+	r := graphrepo.ForProject(st, key)
+	t.Cleanup(func() { _ = r.Clear(context.Background()) })
+	type sym = graph.Symbol
+	files := []*graph.FileGraph{
+		{Path: "a/a.go", Package: "a", Language: graph.Go, Symbols: []sym{
+			{Name: "WithClock", Kind: "function", Exported: true, Signature: "(func() time.Time)(Option)", OwnType: true},
+			{Name: "Store", Kind: "struct", Exported: true, Signature: "client,now"},
+			{Name: "Usage", Kind: "struct", Exported: true, Signature: "Input,Output"},
+			{Name: "ParseFlag", Kind: "function", Exported: true, Signature: "(string)(bool,bool)"},
+			{Name: "Truncate", Kind: "function", Exported: true, Signature: "(string,int)(string)"},
+		}},
+		{Path: "b/b.go", Package: "b", Language: graph.Go, Symbols: []sym{
+			{Name: "WithClock", Kind: "function", Exported: true, Signature: "(func() time.Time)(Option)", OwnType: true},
+			{Name: "Store", Kind: "struct", Exported: true, Signature: "db"},
+			{Name: "Usage", Kind: "struct", Exported: true, Signature: "Input,Output"},
+			{Name: "ParseFlag", Kind: "function", Exported: true, Signature: "(string)(bool,bool)"},
+			{Name: "Truncate", Kind: "function", Exported: true, Signature: "(string,int,string)(string)"},
+		}},
+		// other languages compare names alone
+		{Path: "x/store.py", Package: "x", Language: graph.Python, Symbols: []sym{{Name: "Store", Kind: "class", Exported: true}}},
+		{Path: "y/store.py", Package: "y", Language: graph.Python, Symbols: []sym{{Name: "Store", Kind: "class", Exported: true}}},
+	}
+	for _, fg := range files {
+		if err := r.UpsertFile(ctx, fg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fs, err := New(st, key).Evaluate(ctx, rules.DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dups []string
+	for _, f := range fs {
+		if f.Rule == rules.RuleDuplicateSymbol {
+			dups = append(dups, f.Message)
+		}
+	}
+	slices.Sort(dups)
+	want := []string{
+		`class "Store" declared in 2 files: x/store.py, y/store.py`,
+		`function "ParseFlag" declared in 2 files: a/a.go, b/b.go`,
+		`struct "Usage" declared in 2 files: a/a.go, b/b.go`,
+	}
+	if !slices.Equal(dups, want) {
+		t.Errorf("duplicates = %q\nwant %q", dups, want)
+	}
+}
+
 // duplicate-symbol's ignore takes name patterns: an exact name, a prefix
 // (Test*) or any glob with * and ? (* also in the middle, several times);
 // regex metacharacters stay literal.

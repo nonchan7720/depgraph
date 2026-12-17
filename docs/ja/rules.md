@@ -95,7 +95,9 @@ Import してはいけないレイヤーを import している（`handler → r
 
 デフォルトの severity: `warn`
 
-同名の exported function/class が複数ファイルに存在（1 つの Go パッケージのファイルは 1 か所と数える。同名が両立するのは build constraint で分けたときだけのため。Ruby は対象外: クラスの再オープンは Ruby の拡張方法そのもの。テストコードも対象外: API を宣言しないため、別パッケージのテストと同名でも再実装ではない。コピーされたテストのロジックは `duplicate-code` が見つける）
+同名の exported function/class が複数ファイルに存在（1 つの Go パッケージのファイルは 1 か所と数える。同名が両立するのは build constraint で分けたときだけのため。Ruby は対象外: クラスの再オープンは Ruby の拡張方法そのもの。テストコードも対象外: API を宣言しないため、別パッケージのテストと同名でも再実装ではない。コピーされたテストのロジックは `duplicate-code` が見つける）。
+
+Go の名前は必ずパッケージ名を付けて書く（`redisstore.Store`、`keystore.Store`）ので、パッケージがそれぞれ自分の型を `Store` や `Options` と名付けるのは Go の慣習です。そのため Go のシンボルは、名前に加えて形も同じとき（関数なら引数と戻り値の型、struct ならフィールド名が同じとき）だけ重複と数えます。シグネチャに自パッケージの型を含む Go の関数（コンストラクタや `WithClock(...) Option` のような functional option）はその型の API なので、報告しません。
 
 ## 未使用コードのルール
 

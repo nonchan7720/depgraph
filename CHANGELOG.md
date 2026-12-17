@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.18](https://github.com/nonchan7720/depgraph/compare/v0.1.17...v0.1.18) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** update go modules (non-major) ([#102](https://github.com/nonchan7720/depgraph/issues/102)) ([5c74457](https://github.com/nonchan7720/depgraph/commit/5c7445745351454c3d7076f4c4835b1d42afb863))
+* leave test code out of duplicate-symbol ([#115](https://github.com/nonchan7720/depgraph/issues/115)) ([f940ed7](https://github.com/nonchan7720/depgraph/commit/f940ed72ad91a0bfb2ded838ab830c6c0332ed18))
+
+
+### Miscellaneous Chores
+
+* **deps:** update jdx/mise-action action to v5.5.0 ([#113](https://github.com/nonchan7720/depgraph/issues/113)) ([d536f7e](https://github.com/nonchan7720/depgraph/commit/d536f7ec0d8df44254f53d9e51b848e66b4cd758))
+* **deps:** update patch updates ([#112](https://github.com/nonchan7720/depgraph/issues/112)) ([36efe81](https://github.com/nonchan7720/depgraph/commit/36efe8116895a0227cf6ecddf1ccacc3f7bb9758))
+
 ## [0.1.17](https://github.com/nonchan7720/depgraph/compare/v0.1.16...v0.1.17) (2026-12-12)
 
 

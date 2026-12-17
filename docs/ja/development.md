@@ -48,7 +48,7 @@ Pull Request を開く前に `mise run ci` が通っている必要がありま�
    GoReleaser が 6 種のアーカイブと `checksums.txt` をビルドして添付します。
 
 それ以外の `main`（および保守ブランチ `release/vN`）への push では、プレリリース
-`v<現在のバージョン>-dev.<短い SHA>` を公開します。リリースビルドを手元で試すには
+`v<現在のバージョン>-dev.g<短い SHA>` を公開します。リリースビルドを手元で試すには
 `mise run release:snapshot`（`dist/` に出力、公開はしない）。`mise run ci` は `goreleaser check` を実行します。
 
 ワークフローには、このリポジトリにインストールした GitHub App（Contents / Pull requests / Issues の write）と、

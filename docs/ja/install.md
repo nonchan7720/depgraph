@@ -13,7 +13,7 @@ tar xzf depgraph_linux_amd64.tar.gz && install depgraph ~/.local/bin/
 depgraph --version
 ```
 
-`v<version>-dev.<commit>` という名前のリリースは、`main` への push ごとに作られるプレリリースです。
+`v<version>-dev.g<commit>` という名前のリリースは、`main` への push ごとに作られるプレリリースです。
 
 **ソースから。** リポジトリを clone し、`mise.toml` で固定したツールチェーン（Go / node / pnpm）でビルドします
 （`web/` のブラウザ UI もビルドしてバイナリに埋め込みます）。
